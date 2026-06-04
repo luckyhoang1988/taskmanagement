@@ -1,0 +1,10 @@
+{% extends 'emails/base_email.html' %}
+{% block body %}
+<p>Xin chào <strong>{{ recipient.display_name }}</strong>,</p>
+<p>Công việc sau sắp đến hạn, vui lòng cập nhật tiến độ:</p>
+<table cellpadding="6" style="font-size:14px;">
+    <tr><td style="color:#6B6B7B;">Công việc:</td><td><strong>{{ task.title }}</strong></td></tr>
+    <tr><td style="color:#6B6B7B;">Hạn chót:</td><td style="color:#FF3B30;"><strong>{{ task.deadline|date:"d/m/Y H:i" }}</strong></td></tr>
+    <tr><td style="color:#6B6B7B;">Tiến độ hiện tại:</td><td>{{ task.progress_percentage }}%</td></tr>
+</table>
+{% endblock %}

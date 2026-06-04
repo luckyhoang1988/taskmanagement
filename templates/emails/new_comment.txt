@@ -1,0 +1,7 @@
+Xin chào {{ recipient.display_name }},
+
+{{ comment.author.display_name }} vừa bình luận trên "{{ task.title }}":
+
+{{ comment.content }}
+
+Đăng nhập ITTMS để trả lời.

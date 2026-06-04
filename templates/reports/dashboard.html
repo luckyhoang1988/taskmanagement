@@ -1,0 +1,98 @@
+{% extends 'base.html' %}
+{% block title %}Báo cáo{% endblock %}
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-4">
+    <h3 class="mb-0"><i class="bi bi-bar-chart-line"></i> Báo cáo & Phân tích</h3>
+    <div class="d-flex gap-2">
+        <a href="{% url 'reports:export_excel' %}" class="btn btn-outline-success"><i class="bi bi-file-earmark-excel"></i> Excel</a>
+        <a href="{% url 'reports:export_pdf' %}" class="btn btn-outline-danger"><i class="bi bi-file-earmark-pdf"></i> PDF</a>
+    </div>
+</div>
+
+<div class="row g-3 mb-4">
+    <div class="col-6 col-md-3"><div class="stat-card stat-total"><i class="bi bi-collection"></i><div class="stat-number">{{ summary.total }}</div><div class="stat-label">Tổng công việc</div></div></div>
+    <div class="col-6 col-md-3"><div class="stat-card stat-done"><i class="bi bi-check-circle"></i><div class="stat-number">{{ summary.completion_rate }}%</div><div class="stat-label">Tỉ lệ hoàn thành</div></div></div>
+    <div class="col-6 col-md-3"><div class="stat-card stat-progress"><i class="bi bi-clock"></i><div class="stat-number">{{ summary.on_time_rate }}%</div><div class="stat-label">Đúng hạn</div></div></div>
+    <div class="col-6 col-md-3"><div class="stat-card stat-overdue"><i class="bi bi-exclamation-triangle"></i><div class="stat-number">{{ summary.overdue }}</div><div class="stat-label">Quá hạn</div></div></div>
+</div>
+
+<div class="row g-3 mb-4">
+    <div class="col-lg-5">
+        <div class="card h-100"><div class="card-body">
+            <h5 class="card-title">Phân bố trạng thái</h5>
+            <canvas id="statusChart"></canvas>
+        </div></div>
+    </div>
+    <div class="col-lg-7">
+        <div class="card h-100"><div class="card-body">
+            <h5 class="card-title">Hoàn thành theo ngày (14 ngày)</h5>
+            <canvas id="trendChart"></canvas>
+        </div></div>
+    </div>
+</div>
+
+<div class="card">
+    <div class="card-body">
+        <h5 class="card-title mb-3">Năng suất theo nhân viên</h5>
+        <div class="table-responsive">
+        <table class="table table-hover align-middle">
+            <thead><tr>
+                <th>Nhân viên</th><th>Tổng</th><th>Hoàn thành</th><th>Quá hạn</th>
+                <th>Tỉ lệ HT</th><th>Đúng hạn</th><th>Giờ TB</th>
+            </tr></thead>
+            <tbody>
+                {% for r in productivity %}
+                <tr>
+                    <td class="fw-semibold">{{ r.name }}</td>
+                    <td>{{ r.total }}</td>
+                    <td>{{ r.done }}</td>
+                    <td class="{% if r.overdue %}text-danger{% endif %}">{{ r.overdue }}</td>
+                    <td>
+                        <div class="progress" style="height:6px"><div class="progress-bar bg-success" style="width:{{ r.completion_rate }}%"></div></div>
+                        <small class="text-muted">{{ r.completion_rate }}%</small>
+                    </td>
+                    <td>{{ r.on_time_rate }}%</td>
+                    <td>{% if r.avg_hours != None %}{{ r.avg_hours }}h{% else %}-{% endif %}</td>
+                </tr>
+                {% empty %}
+                <tr><td colspan="7" class="text-center text-muted py-3">Chưa có dữ liệu.</td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+<script>
+const purple = '#7B68EE';
+new Chart(document.getElementById('statusChart'), {
+    type: 'doughnut',
+    data: {
+        labels: {{ status_labels|safe }},
+        datasets: [{
+            data: {{ status_values|safe }},
+            backgroundColor: ['#8e9aaf', '#5b9bd5', '#FF9500', '#4CAF50'],
+        }]
+    },
+    options: { responsive: true, plugins: { legend: { position: 'bottom' } } }
+});
+new Chart(document.getElementById('trendChart'), {
+    type: 'line',
+    data: {
+        labels: {{ trend_labels|safe }},
+        datasets: [{
+            label: 'Hoàn thành',
+            data: {{ trend_values|safe }},
+            borderColor: purple,
+            backgroundColor: 'rgba(123,104,238,0.15)',
+            fill: true,
+            tension: 0.3,
+        }]
+    },
+    options: { responsive: true, scales: { y: { beginAtZero: true, ticks: { precision: 0 } } } }
+});
+</script>
+{% endblock %}

@@ -1,0 +1,43 @@
+{% extends 'base.html' %}
+{% block title %}Tổng quan{% endblock %}
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-4">
+    <h3 class="mb-0"><i class="bi bi-speedometer2"></i> Tổng quan quản lý</h3>
+    <a href="{% url 'tasks:task_create' %}" class="btn btn-primary"><i class="bi bi-plus-circle"></i> Tạo công việc</a>
+</div>
+
+<div class="row g-3 mb-4">
+    <div class="col-6 col-md-4 col-lg-2"><div class="stat-card stat-total"><i class="bi bi-collection"></i><div class="stat-number">{{ stats.total }}</div><div class="stat-label">Tổng số</div></div></div>
+    <div class="col-6 col-md-4 col-lg-2"><div class="stat-card stat-new"><i class="bi bi-star"></i><div class="stat-number">{{ stats.new }}</div><div class="stat-label">Mới</div></div></div>
+    <div class="col-6 col-md-4 col-lg-2"><div class="stat-card stat-progress"><i class="bi bi-arrow-repeat"></i><div class="stat-number">{{ stats.in_progress }}</div><div class="stat-label">Đang làm</div></div></div>
+    <div class="col-6 col-md-4 col-lg-2"><div class="stat-card stat-testing"><i class="bi bi-bug"></i><div class="stat-number">{{ stats.testing }}</div><div class="stat-label">Kiểm thử</div></div></div>
+    <div class="col-6 col-md-4 col-lg-2"><div class="stat-card stat-done"><i class="bi bi-check-circle"></i><div class="stat-number">{{ stats.done }}</div><div class="stat-label">Hoàn thành</div></div></div>
+    <div class="col-6 col-md-4 col-lg-2"><div class="stat-card stat-overdue"><i class="bi bi-exclamation-triangle"></i><div class="stat-number">{{ stats.overdue }}</div><div class="stat-label">Quá hạn</div></div></div>
+</div>
+
+{% if overdue_tasks %}
+<div class="card mb-4 border-start border-danger border-4">
+    <div class="card-body">
+        <h5 class="card-title text-danger"><i class="bi bi-exclamation-triangle"></i> Công việc quá hạn ({{ overdue_tasks.count }})</h5>
+        <ul class="list-group list-group-flush">
+            {% for task in overdue_tasks %}
+            <li class="list-group-item d-flex justify-content-between align-items-center bg-transparent px-0">
+                <a href="{{ task.get_absolute_url }}">{{ task.title }}</a>
+                <span class="text-muted small">{{ task.assigned_to.display_name }} · hạn {{ task.deadline|date:"d/m H:i" }}</span>
+            </li>
+            {% endfor %}
+        </ul>
+    </div>
+</div>
+{% endif %}
+
+<div class="card">
+    <div class="card-body">
+        <div class="d-flex justify-content-between align-items-center mb-3">
+            <h5 class="card-title mb-0">Công việc gần đây</h5>
+            <a href="{% url 'tasks:task_list' %}" class="small">Xem tất cả →</a>
+        </div>
+        {% include 'tasks/_task_table.html' with tasks=recent_tasks show_assignee=True %}
+    </div>
+</div>
+{% endblock %}

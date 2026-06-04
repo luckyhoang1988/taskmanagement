@@ -1,0 +1,33 @@
+{% extends 'base.html' %}
+{% block title %}Dự án{% endblock %}
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-3">
+    <h3 class="mb-0"><i class="bi bi-folder"></i> Dự án</h3>
+    <a href="{% url 'tasks:project_create' %}" class="btn btn-primary"><i class="bi bi-plus-circle"></i> Tạo dự án</a>
+</div>
+<div class="row g-3">
+    {% for p in projects %}
+    <div class="col-md-6 col-lg-4">
+        <div class="card h-100">
+            <div class="card-body">
+                <div class="d-flex justify-content-between align-items-start">
+                    <h5 class="card-title">
+                        <span class="badge" style="background:{{ p.color }}">&nbsp;</span>
+                        <a href="{{ p.get_absolute_url }}" class="text-decoration-none">{{ p.name }}</a>
+                    </h5>
+                    <a href="{% url 'tasks:project_edit' p.pk %}" class="btn btn-sm btn-outline-secondary"><i class="bi bi-pencil"></i></a>
+                </div>
+                <p class="text-muted small">{{ p.description|default:""|truncatechars:80 }}</p>
+                <div class="d-flex justify-content-between small">
+                    <span>Tổng: <strong>{{ p.total }}</strong></span>
+                    <span>Xong: <strong class="text-success">{{ p.done }}</strong></span>
+                    {% if not p.is_active %}<span class="badge bg-secondary">Ngừng</span>{% endif %}
+                </div>
+            </div>
+        </div>
+    </div>
+    {% empty %}
+    <p class="text-muted">Chưa có dự án nào.</p>
+    {% endfor %}
+</div>
+{% endblock %}

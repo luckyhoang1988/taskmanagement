@@ -1,0 +1,12 @@
+Xin chào {{ recipient.display_name }},
+
+BÁO CÁO NĂNG SUẤT TỔNG QUAN
+- Tổng công việc: {{ summary.total }}
+- Hoàn thành: {{ summary.done }} ({{ summary.completion_rate }}%)
+- Đúng hạn: {{ summary.on_time_rate }}%
+- Quá hạn: {{ summary.overdue }}
+
+Top nhân viên:
+{% for r in productivity|slice:":5" %}- {{ r.name }}: {{ r.done }}/{{ r.total }} ({{ r.completion_rate }}%)
+{% endfor %}
+Đăng nhập ITTMS để xem báo cáo đầy đủ.

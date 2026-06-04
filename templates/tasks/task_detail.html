@@ -1,0 +1,216 @@
+{% extends 'base.html' %}
+{% block title %}{{ task.title }}{% endblock %}
+{% block content %}
+<div class="row g-4">
+    <div class="col-lg-8">
+        <div class="card">
+            <div class="card-body">
+                <div class="d-flex justify-content-between align-items-start">
+                    <h3 class="card-title mb-2">{{ task.title }}</h3>
+                    {% if user.is_manager %}
+                    <div class="dropdown">
+                        <button class="btn btn-sm btn-outline-secondary" data-bs-toggle="dropdown"><i class="bi bi-three-dots"></i></button>
+                        <ul class="dropdown-menu dropdown-menu-end">
+                            <li><a class="dropdown-item" href="{% url 'tasks:task_edit' task.pk %}"><i class="bi bi-pencil"></i> Sửa</a></li>
+                            <li><a class="dropdown-item text-danger" href="{% url 'tasks:task_delete' task.pk %}"><i class="bi bi-trash"></i> Xóa</a></li>
+                        </ul>
+                    </div>
+                    {% endif %}
+                </div>
+                <div class="mb-3">
+                    <span class="badge bg-{{ task.priority_color }}">{{ task.get_priority_display }}</span>
+                    <span class="badge bg-{{ task.status_color }}">{{ task.get_status_display }}</span>
+                    {% if task.is_overdue %}<span class="badge bg-danger"><i class="bi bi-exclamation-triangle"></i> Quá hạn</span>{% endif %}
+                    {% if task.project %}<span class="badge" style="background:{{ task.project.color }}"><i class="bi bi-folder"></i> {{ task.project.name }}</span>{% endif %}
+                    {% if task.recurrence != 'none' %}<span class="badge bg-dark"><i class="bi bi-arrow-repeat"></i> {{ task.get_recurrence_display }}</span>{% endif %}
+                    {% if task.parent %}<span class="badge bg-light text-dark"><i class="bi bi-diagram-2"></i> Con của <a href="{{ task.parent.get_absolute_url }}">{{ task.parent.title }}</a></span>{% endif %}
+                </div>
+                {% if blocking %}
+                <div class="alert alert-warning py-2"><i class="bi bi-lock"></i> Bị chặn bởi {{ blocking|length }} công việc phụ thuộc chưa hoàn thành.</div>
+                {% endif %}
+                <p class="text-muted" style="white-space: pre-wrap;">{{ task.description|default:"(Không có mô tả)" }}</p>
+                <hr>
+                <div class="mb-2">Tiến độ: <strong>{{ task.progress_percentage }}%</strong></div>
+                <div class="progress mb-2"><div class="progress-bar" style="width: {{ task.progress_percentage }}%"></div></div>
+            </div>
+        </div>
+
+        {# --- Công việc con --- #}
+        <div class="card mt-3">
+            <div class="card-body">
+                <h5 class="card-title"><i class="bi bi-diagram-3"></i> Công việc con
+                    {% if task.subtask_progress != None %}<span class="badge bg-info">{{ task.subtask_progress }}%</span>{% endif %}
+                </h5>
+                <ul class="list-group list-group-flush mb-2">
+                    {% for s in subtasks %}
+                    <li class="list-group-item d-flex justify-content-between align-items-center px-0">
+                        <a href="{{ s.get_absolute_url }}" class="text-decoration-none">
+                            {% if s.status == 'done' %}<i class="bi bi-check-circle-fill text-success"></i>{% else %}<i class="bi bi-circle"></i>{% endif %}
+                            {{ s.title }}
+                        </a>
+                        <span><span class="badge bg-{{ s.status_color }}">{{ s.get_status_display }}</span> <small class="text-muted">{{ s.assigned_to.display_name }}</small></span>
+                    </li>
+                    {% empty %}
+                    <li class="list-group-item px-0 text-muted small">Chưa có công việc con.</li>
+                    {% endfor %}
+                </ul>
+                {% if user.is_manager %}
+                <form method="post" action="{% url 'tasks:add_subtask' task.pk %}" class="row g-2">
+                    {% csrf_token %}
+                    <div class="col-md-5">{{ subtask_form.title }}</div>
+                    <div class="col-md-3">{{ subtask_form.assigned_to }}</div>
+                    <div class="col-md-3">{{ subtask_form.deadline }}</div>
+                    <div class="col-md-1"><button class="btn btn-sm btn-primary w-100"><i class="bi bi-plus"></i></button></div>
+                </form>
+                {% endif %}
+            </div>
+        </div>
+
+        {# --- Tệp đính kèm --- #}
+        <div class="card mt-3">
+            <div class="card-body">
+                <h5 class="card-title"><i class="bi bi-paperclip"></i> Tệp đính kèm ({{ attachments|length }})</h5>
+                <ul class="list-group list-group-flush mb-2">
+                    {% for a in attachments %}
+                    <li class="list-group-item d-flex justify-content-between align-items-center px-0">
+                        <a href="{{ a.file.url }}" target="_blank"><i class="bi bi-file-earmark"></i> {{ a.original_name }}</a>
+                        <span>
+                            <small class="text-muted">{{ a.uploaded_by.display_name }} · {{ a.uploaded_at|date:"d/m H:i" }}</small>
+                            {% if user.is_manager or a.uploaded_by_id == user.id %}
+                            <form method="post" action="{% url 'tasks:attachment_delete' a.pk %}" class="d-inline" onsubmit="return confirm('Xóa tệp này?')">
+                                {% csrf_token %}<button class="btn btn-sm btn-link text-danger p-0"><i class="bi bi-trash"></i></button>
+                            </form>
+                            {% endif %}
+                        </span>
+                    </li>
+                    {% empty %}
+                    <li class="list-group-item px-0 text-muted small">Chưa có tệp nào.</li>
+                    {% endfor %}
+                </ul>
+                <form method="post" action="{% url 'tasks:attachment_upload' task.pk %}" enctype="multipart/form-data" class="d-flex gap-2">
+                    {% csrf_token %}
+                    {{ attachment_form.file }}
+                    <button class="btn btn-sm btn-primary"><i class="bi bi-upload"></i> Tải lên</button>
+                </form>
+            </div>
+        </div>
+
+        {% if can_update_status %}
+        <div class="card mt-3">
+            <div class="card-body">
+                <h5 class="card-title"><i class="bi bi-arrow-repeat"></i> Cập nhật trạng thái</h5>
+                <form method="post">
+                    {% csrf_token %}
+                    <div class="row g-2 align-items-end">
+                        <div class="col-md-4">
+                            <label class="form-label small mb-1">{{ status_form.status.label }}</label>
+                            {{ status_form.status }}
+                        </div>
+                        <div class="col-md-3">
+                            <label class="form-label small mb-1">{{ status_form.progress_percentage.label }}</label>
+                            {{ status_form.progress_percentage }}
+                        </div>
+                        <div class="col-md-3">
+                            <label class="form-label small mb-1">{{ status_form.actual_hours.label }}</label>
+                            {{ status_form.actual_hours }}
+                        </div>
+                        <div class="col-md-2">
+                            <button type="submit" class="btn btn-primary w-100"><i class="bi bi-check-lg"></i> Lưu</button>
+                        </div>
+                    </div>
+                    {% for error in status_form.progress_percentage.errors %}<div class="text-danger small mt-1">{{ error }}</div>{% endfor %}
+                </form>
+            </div>
+        </div>
+        {% endif %}
+
+        {# --- Bình luận --- #}
+        <div class="card mt-3">
+            <div class="card-body">
+                <h5 class="card-title"><i class="bi bi-chat-dots"></i> Bình luận ({{ comments|length }})</h5>
+                <div class="mb-3">
+                    {% for c in comments %}
+                    <div class="d-flex mb-2">
+                        <i class="bi bi-person-circle me-2" style="font-size:1.5rem;color:var(--purple)"></i>
+                        <div class="flex-grow-1">
+                            <div class="bg-light rounded p-2">
+                                <div class="d-flex justify-content-between">
+                                    <strong class="small">{{ c.author.display_name }}</strong>
+                                    <span class="text-muted" style="font-size:0.75rem">{{ c.created_at|date:"d/m H:i" }}</span>
+                                </div>
+                                <div style="white-space:pre-wrap">{{ c.content }}</div>
+                            </div>
+                        </div>
+                    </div>
+                    {% empty %}
+                    <p class="text-muted small mb-0">Chưa có bình luận nào.</p>
+                    {% endfor %}
+                </div>
+                <form method="post" action="{% url 'tasks:add_comment' task.pk %}">
+                    {% csrf_token %}
+                    {{ comment_form.content }}
+                    <button type="submit" class="btn btn-sm btn-primary mt-2"><i class="bi bi-send"></i> Gửi bình luận</button>
+                </form>
+            </div>
+        </div>
+
+        {# --- Nhật ký hoạt động --- #}
+        <div class="card mt-3">
+            <div class="card-body">
+                <h5 class="card-title"><i class="bi bi-clock-history"></i> Nhật ký hoạt động</h5>
+                <ul class="list-unstyled mb-0 small">
+                    {% for a in activities %}
+                    <li class="d-flex justify-content-between border-bottom py-1">
+                        <span>
+                            <span class="badge bg-light text-dark">{{ a.get_action_display }}</span>
+                            {% if a.user %}<strong>{{ a.user.display_name }}</strong>{% endif %}
+                            {% if a.old_value %}<span class="text-muted">{{ a.old_value }} →</span>{% endif %}
+                            {% if a.new_value %}{{ a.new_value }}{% endif %}
+                        </span>
+                        <span class="text-muted">{{ a.timestamp|date:"d/m H:i" }}</span>
+                    </li>
+                    {% empty %}
+                    <li class="text-muted">Chưa có hoạt động.</li>
+                    {% endfor %}
+                </ul>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-lg-4">
+        <div class="card">
+            <div class="card-body">
+                <h6 class="text-muted text-uppercase small">Chi tiết</h6>
+                <dl class="row mb-0 small">
+                    <dt class="col-5">Người thực hiện</dt><dd class="col-7">{{ task.assigned_to.display_name }}</dd>
+                    <dt class="col-5">Người giao</dt><dd class="col-7">{{ task.created_by.display_name }}</dd>
+                    <dt class="col-5">Hạn chót</dt><dd class="col-7 {% if task.is_overdue %}text-danger fw-semibold{% endif %}">{{ task.deadline|date:"d/m/Y H:i" }}</dd>
+                    <dt class="col-5">Tạo lúc</dt><dd class="col-7">{{ task.created_at|date:"d/m/Y H:i" }}</dd>
+                    {% if task.started_at %}<dt class="col-5">Bắt đầu</dt><dd class="col-7">{{ task.started_at|date:"d/m/Y H:i" }}</dd>{% endif %}
+                    {% if task.completed_at %}<dt class="col-5">Hoàn thành</dt><dd class="col-7">{{ task.completed_at|date:"d/m/Y H:i" }}</dd>{% endif %}
+                    {% if task.estimated_hours %}<dt class="col-5">Giờ ước tính</dt><dd class="col-7">{{ task.estimated_hours }}h</dd>{% endif %}
+                    {% if task.actual_hours %}<dt class="col-5">Giờ thực tế</dt><dd class="col-7">{{ task.actual_hours }}h</dd>{% endif %}
+                </dl>
+            </div>
+        </div>
+
+        {% if dependencies %}
+        <div class="card mt-3">
+            <div class="card-body">
+                <h6 class="text-muted text-uppercase small"><i class="bi bi-link-45deg"></i> Phụ thuộc vào</h6>
+                <ul class="list-unstyled mb-0 small">
+                    {% for d in dependencies %}
+                    <li>
+                        {% if d.status == 'done' %}<i class="bi bi-check-circle-fill text-success"></i>{% else %}<i class="bi bi-hourglass-split text-warning"></i>{% endif %}
+                        <a href="{{ d.get_absolute_url }}">{{ d.title }}</a>
+                    </li>
+                    {% endfor %}
+                </ul>
+            </div>
+        </div>
+        {% endif %}
+
+        <a href="{% url 'tasks:task_list' %}" class="btn btn-outline-secondary w-100 mt-3"><i class="bi bi-arrow-left"></i> Quay lại danh sách</a>
+    </div>
+</div>
+{% endblock %}

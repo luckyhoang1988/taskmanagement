@@ -1,0 +1,158 @@
+"""
+Django settings for taskmanager project (ITTMS).
+
+Cấu hình đọc từ biến môi trường (.env). Mặc định chạy dev với SQLite +
+email console backend. Production đổi qua .env (DB_ENGINE=postgres, ...).
+"""
+
+from pathlib import Path
+
+from dotenv import load_dotenv
+import os
+
+BASE_DIR = Path(__file__).resolve().parent.parent
+
+# Nạp biến môi trường từ file .env (nếu có)
+load_dotenv(BASE_DIR / '.env')
+
+
+def env_bool(key, default=False):
+    return os.getenv(key, str(default)).strip().lower() in ('1', 'true', 'yes', 'on')
+
+
+def env_list(key, default=''):
+    raw = os.getenv(key, default)
+    return [item.strip() for item in raw.split(',') if item.strip()]
+
+
+# --- Cơ bản ---
+SECRET_KEY = os.getenv(
+    'SECRET_KEY',
+    'django-insecure-2l!olnlw690j-+^(0l$%r_j@j6=ooods&%n5_5xzy0ky0l_d6r',
+)
+DEBUG = env_bool('DEBUG', True)
+ALLOWED_HOSTS = env_list('ALLOWED_HOSTS', '127.0.0.1,localhost')
+
+
+# --- Apps ---
+INSTALLED_APPS = [
+    'django.contrib.admin',
+    'django.contrib.auth',
+    'django.contrib.contenttypes',
+    'django.contrib.sessions',
+    'django.contrib.messages',
+    'django.contrib.staticfiles',
+    # Local apps
+    'accounts',
+    'tasks',
+    'reports',
+]
+
+MIDDLEWARE = [
+    'django.middleware.security.SecurityMiddleware',
+    'django.contrib.sessions.middleware.SessionMiddleware',
+    'django.middleware.common.CommonMiddleware',
+    'django.middleware.csrf.CsrfViewMiddleware',
+    'django.contrib.auth.middleware.AuthenticationMiddleware',
+    'django.contrib.messages.middleware.MessageMiddleware',
+    'django.middleware.clickjacking.XFrameOptionsMiddleware',
+]
+
+ROOT_URLCONF = 'taskmanager.urls'
+
+TEMPLATES = [
+    {
+        'BACKEND': 'django.template.backends.django.DjangoTemplates',
+        'DIRS': [BASE_DIR / 'templates'],
+        'APP_DIRS': True,
+        'OPTIONS': {
+            'context_processors': [
+                'django.template.context_processors.request',
+                'django.contrib.auth.context_processors.auth',
+                'django.contrib.messages.context_processors.messages',
+                'tasks.context_processors.notifications',
+            ],
+        },
+    },
+]
+
+WSGI_APPLICATION = 'taskmanager.wsgi.application'
+
+
+# --- Database (SQLite dev / PostgreSQL production) ---
+if os.getenv('DB_ENGINE', 'sqlite').strip().lower() == 'postgres':
+    DATABASES = {
+        'default': {
+            'ENGINE': 'django.db.backends.postgresql',
+            'NAME': os.getenv('POSTGRES_DB', 'taskmanager'),
+            'USER': os.getenv('POSTGRES_USER', 'taskmanager'),
+            'PASSWORD': os.getenv('POSTGRES_PASSWORD', ''),
+            'HOST': os.getenv('POSTGRES_HOST', '127.0.0.1'),
+            'PORT': os.getenv('POSTGRES_PORT', '5432'),
+            'CONN_MAX_AGE': 60,
+        }
+    }
+else:
+    DATABASES = {
+        'default': {
+            'ENGINE': 'django.db.backends.sqlite3',
+            'NAME': BASE_DIR / 'db.sqlite3',
+        }
+    }
+
+
+# --- Custom user model ---
+AUTH_USER_MODEL = 'accounts.User'
+
+
+AUTH_PASSWORD_VALIDATORS = [
+    {'NAME': 'django.contrib.auth.password_validation.UserAttributeSimilarityValidator'},
+    {'NAME': 'django.contrib.auth.password_validation.MinimumLengthValidator'},
+    {'NAME': 'django.contrib.auth.password_validation.CommonPasswordValidator'},
+    {'NAME': 'django.contrib.auth.password_validation.NumericPasswordValidator'},
+]
+
+
+# --- Internationalization ---
+LANGUAGE_CODE = 'vi'
+TIME_ZONE = 'Asia/Ho_Chi_Minh'
+USE_I18N = True
+USE_TZ = True
+
+
+# --- Static files ---
+STATIC_URL = 'static/'
+STATICFILES_DIRS = [BASE_DIR / 'static']
+STATIC_ROOT = BASE_DIR / 'staticfiles'
+
+# --- Media (file đính kèm) ---
+MEDIA_URL = 'media/'
+MEDIA_ROOT = BASE_DIR / 'media'
+# Giới hạn dung lượng upload trong bộ nhớ (mặc định Django đủ cho file nhỏ)
+DATA_UPLOAD_MAX_MEMORY_SIZE = 10 * 1024 * 1024  # 10 MB
+
+DEFAULT_AUTO_FIELD = 'django.db.models.BigAutoField'
+
+
+# --- Auth redirects ---
+LOGIN_URL = 'accounts:login'
+LOGIN_REDIRECT_URL = 'tasks:dashboard'
+LOGOUT_REDIRECT_URL = 'accounts:login'
+
+
+# --- Email ---
+if os.getenv('EMAIL_BACKEND_MODE', 'console').strip().lower() == 'smtp':
+    EMAIL_BACKEND = 'django.core.mail.backends.smtp.EmailBackend'
+    EMAIL_HOST = os.getenv('EMAIL_HOST', '')
+    EMAIL_PORT = int(os.getenv('EMAIL_PORT', '587'))
+    EMAIL_USE_TLS = env_bool('EMAIL_USE_TLS', True)
+    EMAIL_HOST_USER = os.getenv('EMAIL_HOST_USER', '')
+    EMAIL_HOST_PASSWORD = os.getenv('EMAIL_HOST_PASSWORD', '')
+else:
+    EMAIL_BACKEND = 'django.core.mail.backends.console.EmailBackend'
+
+DEFAULT_FROM_EMAIL = os.getenv('DEFAULT_FROM_EMAIL', 'ITTMS <no-reply@ittms.local>')
+
+
+# --- App config ---
+DEADLINE_REMINDER_DAYS = int(os.getenv('DEADLINE_REMINDER_DAYS', '1'))

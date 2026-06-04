@@ -1,0 +1,8 @@
+Xin chào {{ recipient.display_name }},
+
+Bạn vừa được giao công việc "{{ task.title }}".
+Độ ưu tiên: {{ task.get_priority_display }}
+Hạn chót: {{ task.deadline|date:"d/m/Y H:i" }}
+Người giao: {{ task.created_by.display_name }}
+
+Vui lòng đăng nhập hệ thống ITTMS để xem chi tiết.

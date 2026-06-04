@@ -1,0 +1,32 @@
+{% extends 'base.html' %}
+{% block title %}{% if mode == 'create' %}Tạo công việc{% else %}Sửa công việc{% endif %}{% endblock %}
+{% block content %}
+<div class="row justify-content-center">
+    <div class="col-lg-8">
+        <h3 class="mb-3">
+            <i class="bi bi-{% if mode == 'create' %}plus-circle{% else %}pencil-square{% endif %}"></i>
+            {% if mode == 'create' %}Tạo công việc mới{% else %}Chỉnh sửa công việc{% endif %}
+        </h3>
+        <div class="card">
+            <div class="card-body">
+                <form method="post">
+                    {% csrf_token %}
+                    {% if form.non_field_errors %}<div class="alert alert-danger">{{ form.non_field_errors }}</div>{% endif %}
+                    {% for field in form %}
+                    <div class="mb-3">
+                        <label class="form-label">{{ field.label }}</label>
+                        {{ field }}
+                        {% if field.help_text %}<div class="form-text">{{ field.help_text }}</div>{% endif %}
+                        {% for error in field.errors %}<div class="text-danger small">{{ error }}</div>{% endfor %}
+                    </div>
+                    {% endfor %}
+                    <div class="d-flex gap-2">
+                        <button type="submit" class="btn btn-primary"><i class="bi bi-save"></i> Lưu</button>
+                        <a href="{% url 'tasks:task_list' %}" class="btn btn-outline-secondary">Hủy</a>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

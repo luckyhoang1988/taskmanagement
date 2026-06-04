@@ -1,0 +1,21 @@
+{% extends 'base.html' %}
+{% block title %}{{ project.name }}{% endblock %}
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-3">
+    <h3 class="mb-0"><span class="badge" style="background:{{ project.color }}">&nbsp;</span> {{ project.name }}</h3>
+    <a href="{% url 'tasks:project_edit' project.pk %}" class="btn btn-outline-secondary"><i class="bi bi-pencil"></i> Sửa</a>
+</div>
+<p class="text-muted">{{ project.description }}</p>
+
+<div class="row g-3 mb-4">
+    <div class="col-6 col-md-3"><div class="stat-card stat-total"><div class="stat-number">{{ stats.total }}</div><div class="stat-label">Tổng số</div></div></div>
+    <div class="col-6 col-md-3"><div class="stat-card stat-progress"><div class="stat-number">{{ stats.in_progress }}</div><div class="stat-label">Đang làm</div></div></div>
+    <div class="col-6 col-md-3"><div class="stat-card stat-done"><div class="stat-number">{{ stats.done }}</div><div class="stat-label">Hoàn thành</div></div></div>
+    <div class="col-6 col-md-3"><div class="stat-card stat-overdue"><div class="stat-number">{{ stats.overdue }}</div><div class="stat-label">Quá hạn</div></div></div>
+</div>
+
+<div class="card"><div class="card-body">
+    <h5 class="card-title mb-3">Công việc trong dự án</h5>
+    {% include 'tasks/_task_table.html' with tasks=tasks show_assignee=True %}
+</div></div>
+{% endblock %}

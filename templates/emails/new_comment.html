@@ -1,0 +1,9 @@
+{% extends 'emails/base_email.html' %}
+{% block body %}
+<p>Xin chào <strong>{{ recipient.display_name }}</strong>,</p>
+<p><strong>{{ comment.author.display_name }}</strong> vừa bình luận trên công việc <strong>{{ task.title }}</strong>:</p>
+<blockquote style="border-left:4px solid #7B68EE;margin:12px 0;padding:8px 16px;background:#f6f4fc;color:#2C2C2C;">
+    {{ comment.content|linebreaksbr }}
+</blockquote>
+<p>Đăng nhập ITTMS để trả lời.</p>
+{% endblock %}

@@ -1,0 +1,27 @@
+{% extends 'base.html' %}
+{% block title %}{% if mode == 'create' %}Tạo dự án{% else %}Sửa dự án{% endif %}{% endblock %}
+{% block content %}
+<div class="row justify-content-center">
+    <div class="col-lg-7">
+        <h3 class="mb-3"><i class="bi bi-folder"></i> {% if mode == 'create' %}Tạo dự án mới{% else %}Chỉnh sửa dự án{% endif %}</h3>
+        <div class="card"><div class="card-body">
+            <form method="post">
+                {% csrf_token %}
+                {% for field in form %}
+                <div class="mb-3 {% if field.name == 'is_active' %}form-check form-switch{% endif %}">
+                    {% if field.name == 'is_active' %}
+                        {{ field }} <label class="form-check-label">{{ field.label }}</label>
+                    {% else %}
+                        <label class="form-label">{{ field.label }}</label>
+                        {{ field }}
+                    {% endif %}
+                    {% for error in field.errors %}<div class="text-danger small">{{ error }}</div>{% endfor %}
+                </div>
+                {% endfor %}
+                <button type="submit" class="btn btn-primary"><i class="bi bi-save"></i> Lưu</button>
+                <a href="{% url 'tasks:project_list' %}" class="btn btn-outline-secondary">Hủy</a>
+            </form>
+        </div></div>
+    </div>
+</div>
+{% endblock %}

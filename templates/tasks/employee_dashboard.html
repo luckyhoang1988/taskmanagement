@@ -1,0 +1,23 @@
+{% extends 'base.html' %}
+{% block title %}Việc của tôi{% endblock %}
+{% block content %}
+<h3 class="mb-4"><i class="bi bi-speedometer2"></i> Việc của tôi</h3>
+
+<div class="row g-3 mb-4">
+    <div class="col-6 col-md-3"><div class="stat-card stat-total"><i class="bi bi-collection"></i><div class="stat-number">{{ stats.total }}</div><div class="stat-label">Tổng số</div></div></div>
+    <div class="col-6 col-md-3"><div class="stat-card stat-progress"><i class="bi bi-arrow-repeat"></i><div class="stat-number">{{ stats.in_progress }}</div><div class="stat-label">Đang làm</div></div></div>
+    <div class="col-6 col-md-3"><div class="stat-card stat-done"><i class="bi bi-check-circle"></i><div class="stat-number">{{ stats.done }}</div><div class="stat-label">Hoàn thành</div></div></div>
+    <div class="col-6 col-md-3"><div class="stat-card stat-overdue"><i class="bi bi-exclamation-triangle"></i><div class="stat-number">{{ stats.overdue }}</div><div class="stat-label">Quá hạn</div></div></div>
+</div>
+
+<div class="card">
+    <div class="card-body">
+        <h5 class="card-title mb-3">Công việc đang mở</h5>
+        {% if open_tasks %}
+            {% include 'tasks/_task_table.html' with tasks=open_tasks show_assignee=False %}
+        {% else %}
+            <p class="text-muted mb-0">🎉 Bạn không còn công việc nào đang mở.</p>
+        {% endif %}
+    </div>
+</div>
+{% endblock %}

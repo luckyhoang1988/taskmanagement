@@ -1,0 +1,12 @@
+{% extends 'emails/base_email.html' %}
+{% block body %}
+<p>Xin chào <strong>{{ recipient.display_name }}</strong>,</p>
+<p>Bạn vừa được giao một công việc mới:</p>
+<table cellpadding="6" style="font-size:14px;">
+    <tr><td style="color:#6B6B7B;">Công việc:</td><td><strong>{{ task.title }}</strong></td></tr>
+    <tr><td style="color:#6B6B7B;">Độ ưu tiên:</td><td>{{ task.get_priority_display }}</td></tr>
+    <tr><td style="color:#6B6B7B;">Hạn chót:</td><td>{{ task.deadline|date:"d/m/Y H:i" }}</td></tr>
+    <tr><td style="color:#6B6B7B;">Người giao:</td><td>{{ task.created_by.display_name }}</td></tr>
+</table>
+<p style="margin-top:16px;">Vui lòng đăng nhập hệ thống ITTMS để xem chi tiết và cập nhật tiến độ.</p>
+{% endblock %}

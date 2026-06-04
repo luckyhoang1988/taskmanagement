@@ -1,0 +1,18 @@
+{% extends 'emails/base_email.html' %}
+{% block body %}
+<p>Xin chào <strong>{{ recipient.display_name }}</strong>,</p>
+<p>Dưới đây là báo cáo năng suất tổng quan:</p>
+<table cellpadding="6" style="font-size:14px;">
+    <tr><td style="color:#6B6B7B;">Tổng công việc:</td><td><strong>{{ summary.total }}</strong></td></tr>
+    <tr><td style="color:#6B6B7B;">Hoàn thành:</td><td>{{ summary.done }} ({{ summary.completion_rate }}%)</td></tr>
+    <tr><td style="color:#6B6B7B;">Đúng hạn:</td><td>{{ summary.on_time_rate }}%</td></tr>
+    <tr><td style="color:#6B6B7B;">Quá hạn:</td><td style="color:#FF3B30;">{{ summary.overdue }}</td></tr>
+</table>
+<p style="margin-top:16px;font-weight:bold;">Top nhân viên:</p>
+<ul>
+    {% for r in productivity|slice:":5" %}
+    <li>{{ r.name }}: {{ r.done }}/{{ r.total }} việc ({{ r.completion_rate }}%)</li>
+    {% endfor %}
+</ul>
+<p>Đăng nhập ITTMS để xem báo cáo đầy đủ.</p>
+{% endblock %}

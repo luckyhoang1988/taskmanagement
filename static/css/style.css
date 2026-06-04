@@ -1,0 +1,93 @@
+:root {
+    --purple: #7B68EE;
+    --purple-dark: #5a4bd4;
+    --lavender: #E8E4F3;
+    --dark-text: #2C2C2C;
+    --gray: #6B6B7B;
+    --success: #4CAF50;
+    --warning: #FF9500;
+    --danger: #FF3B30;
+}
+
+body {
+    background: linear-gradient(135deg, var(--lavender) 0%, #f6f4fc 100%);
+    color: var(--dark-text);
+    min-height: 100vh;
+}
+
+/* Navbar */
+.app-navbar {
+    background: linear-gradient(90deg, var(--purple) 0%, var(--purple-dark) 100%);
+    box-shadow: 0 4px 12px rgba(123, 104, 238, 0.25);
+}
+.app-navbar .navbar-brand,
+.app-navbar .nav-link {
+    color: #fff !important;
+}
+.app-navbar .nav-link:hover { opacity: 0.85; }
+.notif-badge {
+    position: absolute;
+    top: 2px;
+    right: 0;
+    font-size: 0.65rem;
+}
+
+/* Cards */
+.card {
+    border: none;
+    border-radius: 18px;
+    box-shadow: 0 4px 18px rgba(123, 104, 238, 0.10);
+}
+.card-title { color: var(--purple-dark); }
+
+/* Stat widgets */
+.stat-card {
+    border-radius: 18px;
+    padding: 1.25rem;
+    color: #fff;
+    box-shadow: 0 6px 16px rgba(0, 0, 0, 0.08);
+}
+.stat-card .stat-number { font-size: 2rem; font-weight: 700; line-height: 1; }
+.stat-card .stat-label { opacity: 0.9; font-size: 0.9rem; }
+.stat-card i { font-size: 1.6rem; opacity: 0.85; }
+.stat-total { background: linear-gradient(135deg, #7B68EE, #5a4bd4); }
+.stat-new { background: linear-gradient(135deg, #8e9aaf, #6b6b7b); }
+.stat-progress { background: linear-gradient(135deg, #5b9bd5, #3a6fb0); }
+.stat-testing { background: linear-gradient(135deg, #FF9500, #e07b00); }
+.stat-done { background: linear-gradient(135deg, #4CAF50, #357a38); }
+.stat-overdue { background: linear-gradient(135deg, #FF3B30, #c1271e); }
+
+/* Buttons */
+.btn-primary {
+    background-color: var(--purple);
+    border-color: var(--purple);
+}
+.btn-primary:hover,
+.btn-primary:focus {
+    background-color: var(--purple-dark);
+    border-color: var(--purple-dark);
+}
+.btn { border-radius: 12px; }
+
+/* Tables */
+.table thead th { color: var(--purple-dark); border-bottom: 2px solid var(--lavender); }
+.table-hover tbody tr:hover { background-color: rgba(123, 104, 238, 0.06); }
+
+/* Login */
+.login-wrapper {
+    min-height: 100vh;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+.login-card { max-width: 420px; width: 100%; }
+.login-logo {
+    width: 64px; height: 64px; border-radius: 18px;
+    background: linear-gradient(135deg, var(--purple), var(--purple-dark));
+    display: flex; align-items: center; justify-content: center;
+    color: #fff; font-size: 1.8rem; margin: 0 auto 1rem;
+}
+
+.progress { height: 8px; border-radius: 8px; }
+.form-control, .form-select { border-radius: 12px; }
+a { color: var(--purple-dark); }

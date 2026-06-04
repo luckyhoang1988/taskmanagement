@@ -1,0 +1,100 @@
+{% extends 'base.html' %}
+{% block title %}Danh sách công việc{% endblock %}
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-3">
+    <h3 class="mb-0"><i class="bi bi-list-task"></i> Công việc</h3>
+    {% if user.is_manager %}
+    <div class="d-flex gap-2">
+        <a href="{% url 'tasks:task_import' %}" class="btn btn-outline-primary"><i class="bi bi-upload"></i> Nhập CSV</a>
+        <a href="{% url 'tasks:task_create' %}" class="btn btn-primary"><i class="bi bi-plus-circle"></i> Tạo công việc</a>
+    </div>
+    {% endif %}
+</div>
+
+<div class="card mb-3">
+    <div class="card-body">
+        <form method="get" class="row g-2 align-items-end">
+            <div class="col-md-3">
+                <label class="form-label small mb-1">Tìm kiếm</label>
+                <input type="text" name="q" value="{{ current.q }}" class="form-control" placeholder="Tiêu đề / mô tả...">
+            </div>
+            <div class="col-md-2">
+                <label class="form-label small mb-1">Trạng thái</label>
+                <select name="status" class="form-select" data-autosubmit>
+                    <option value="">Tất cả</option>
+                    {% for value, label in status_choices %}
+                    <option value="{{ value }}" {% if current.status == value %}selected{% endif %}>{{ label }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="col-md-2">
+                <label class="form-label small mb-1">Ưu tiên</label>
+                <select name="priority" class="form-select" data-autosubmit>
+                    <option value="">Tất cả</option>
+                    {% for value, label in priority_choices %}
+                    <option value="{{ value }}" {% if current.priority == value %}selected{% endif %}>{{ label }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+            {% if members %}
+            <div class="col-md-2">
+                <label class="form-label small mb-1">Người thực hiện</label>
+                <select name="assignee" class="form-select" data-autosubmit>
+                    <option value="">Tất cả</option>
+                    {% for m in members %}
+                    <option value="{{ m.id }}" {% if current.assignee == m.id|stringformat:'s' %}selected{% endif %}>{{ m.display_name }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+            {% endif %}
+            <div class="col-md-2">
+                <label class="form-label small mb-1">Dự án</label>
+                <select name="project" class="form-select" data-autosubmit>
+                    <option value="">Tất cả</option>
+                    {% for p in projects %}
+                    <option value="{{ p.id }}" {% if current.project == p.id|stringformat:'s' %}selected{% endif %}>{{ p.name }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="col-md-3">
+                <label class="form-label small mb-1">Hạn từ ngày</label>
+                <input type="date" name="date_from" value="{{ current.date_from }}" class="form-control">
+            </div>
+            <div class="col-md-3">
+                <label class="form-label small mb-1">đến ngày</label>
+                <input type="date" name="date_to" value="{{ current.date_to }}" class="form-control">
+            </div>
+            <div class="col-md-3 d-flex gap-2">
+                <button type="submit" class="btn btn-primary"><i class="bi bi-search"></i> Lọc</button>
+                <a href="{% url 'tasks:task_list' %}" class="btn btn-outline-secondary"><i class="bi bi-x-circle"></i> Xóa</a>
+            </div>
+        </form>
+    </div>
+</div>
+
+{% if user.is_manager %}
+{# Form bulk action — checkbox trong bảng liên kết qua thuộc tính form="bulk-form" #}
+<form method="post" action="{% url 'tasks:task_bulk_action' %}" id="bulk-form">{% csrf_token %}</form>
+<div class="card mb-2" id="bulk-bar" style="display:none">
+    <div class="card-body py-2 d-flex flex-wrap gap-2 align-items-center">
+        <span class="small text-muted"><span id="bulk-count">0</span> đã chọn:</span>
+        <select name="new_status" class="form-select form-select-sm w-auto" form="bulk-form">
+            {% for value, label in status_choices %}<option value="{{ value }}">{{ label }}</option>{% endfor %}
+        </select>
+        <button class="btn btn-sm btn-outline-primary" form="bulk-form" name="bulk_action" value="set_status">Đổi trạng thái</button>
+        <select name="new_assignee" class="form-select form-select-sm w-auto" form="bulk-form">
+            {% for m in members %}<option value="{{ m.id }}">{{ m.display_name }}</option>{% endfor %}
+        </select>
+        <button class="btn btn-sm btn-outline-primary" form="bulk-form" name="bulk_action" value="reassign">Gán lại</button>
+        <button class="btn btn-sm btn-outline-danger" form="bulk-form" name="bulk_action" value="delete"
+                onclick="return confirm('Xóa các công việc đã chọn?')">Xóa</button>
+    </div>
+</div>
+{% endif %}
+
+<div class="card">
+    <div class="card-body">
+        {% include 'tasks/_task_table.html' with tasks=tasks show_assignee=user.is_manager selectable=user.is_manager %}
+    </div>
+</div>
+{% endblock %}

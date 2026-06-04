@@ -1,0 +1,5 @@
+Xin chào {{ recipient.display_name }},
+
+Công việc "{{ task.title }}" sẽ đến hạn lúc {{ task.deadline|date:"d/m/Y H:i" }}
+(tiến độ hiện tại {{ task.progress_percentage }}%).
+Vui lòng cập nhật trên hệ thống ITTMS.
