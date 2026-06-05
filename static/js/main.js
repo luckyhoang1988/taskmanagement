@@ -56,6 +56,22 @@ document.addEventListener('DOMContentLoaded', function () {
         });
     });
 
+    // Tự cập nhật badge thông báo 20s/lần (không reload trang)
+    var notifBell = document.getElementById('notif-bell');
+    if (notifBell && notifBell.dataset.countUrl) {
+        var badge = notifBell.querySelector('.notif-badge');
+        var pollNotif = function () {
+            fetch(notifBell.dataset.countUrl, { headers: { 'X-Requested-With': 'XMLHttpRequest' } })
+                .then(function (r) { return r.json(); })
+                .then(function (data) {
+                    if (!badge) return;
+                    badge.textContent = data.count;
+                    badge.classList.toggle('d-none', !data.count);
+                }).catch(function () { /* bỏ qua lỗi mạng tạm thời */ });
+        };
+        setInterval(pollNotif, 20000);
+    }
+
     // Chọn nhiều nhân viên: bấm mới mở, có ô tìm kiếm (Tom Select)
     if (window.TomSelect) {
         document.querySelectorAll('select.js-multiselect').forEach(function (el) {

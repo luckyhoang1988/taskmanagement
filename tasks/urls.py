@@ -38,6 +38,7 @@ urlpatterns = [
     path('team/', views.team, name='team'),
     # Notifications
     path('notifications/', views.notification_list, name='notification_list'),
+    path('notifications/count/', views.notification_count, name='notification_count'),
     path('notifications/<int:pk>/read/', views.notification_read, name='notification_read'),
     path('notifications/read-all/', views.notification_read_all, name='notification_read_all'),
     path('notifications/preferences/', views.notification_preferences, name='notification_preferences'),

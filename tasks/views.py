@@ -457,6 +457,13 @@ def notification_list(request):
 
 
 @login_required
+def notification_count(request):
+    """Trả số thông báo chưa đọc (JSON) cho badge navbar tự cập nhật (polling)."""
+    count = request.user.notifications.filter(is_read=False).count()
+    return JsonResponse({'count': count})
+
+
+@login_required
 def notification_read(request, pk):
     notif = get_object_or_404(TaskNotification, pk=pk, user=request.user)
     notif.is_read = True

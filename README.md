@@ -60,11 +60,11 @@ Hệ thống dùng **phân quyền chi tiết (per-permission)** trên nền Gro
 
 - **Vai trò (`role`) là preset**: user `manager` tự thuộc nhóm "Quản lý" (có đủ 5 quyền); `employee` mặc định không có quyền capability nào (chỉ thao tác task được giao cho mình, vi phạm → 403).
 - **Cấp quyền lẻ**: tại trang **Quản lý người dùng** (`/accounts/users/`, cần quyền `accounts.manage_users`) có thể tích chọn từng quyền cho một nhân viên mà không cần biến họ thành Quản lý — ví dụ chỉ cho xem báo cáo.
-- **Trang quản trị người dùng** (UI tiếng Việt): tạo / sửa / xóa, đổi vai trò, đặt lại mật khẩu, khóa/mở tài khoản. Có ràng buộc an toàn: không tự khóa/tự gỡ quyền của chính mình, luôn còn ≥1 Quản lý đang hoạt động. **Tài khoản superuser được bảo vệ**: Manager thường không thấy superuser trong danh sách và không thể sửa/đặt lại mật khẩu/khóa/xóa nó (chỉ superuser mới thao tác được) — tránh leo thang đặc quyền.
+- **Trang quản trị người dùng** (UI tiếng Việt): tạo / sửa / xóa, đổi vai trò, đặt lại mật khẩu, khóa/mở tài khoản. Có ràng buộc an toàn: không tự khóa/tự gỡ quyền của chính mình, luôn còn ≥1 Quản lý đang hoạt động. **Tài khoản superuser được bảo vệ**: Manager thường không thấy superuser trong danh sách và không thể sửa/đặt lại mật khẩu/khóa/xóa nó (chỉ superuser mới thao tác được) — tránh leo thang đặc quyền. Danh sách **lọc** theo từ khóa / vai trò / trạng thái / phòng ban và **phân trang** 25 người/trang (giữ nguyên bộ lọc khi chuyển trang).
 - **Tự đổi mật khẩu**: mọi user (gồm nhân viên) đổi mật khẩu của chính mình tại trang **Hồ sơ** (`/accounts/profile/`) — bắt nhập mật khẩu cũ, chạy validator của Django, giữ nguyên phiên đăng nhập sau khi đổi.
 - **Django admin** (`/admin/`) chỉ dành cho superuser kỹ thuật (`admin`); Manager nghiệp vụ dùng trang quản trị tiếng Việt nói trên.
 - **Giao 1 việc cho nhiều người**: trường `Task.assignees` là ManyToMany — chọn nhiều nhân viên khi tạo/sửa việc. Mọi người được giao đều nhận thông báo, thấy việc ở dashboard/Kanban/lịch của mình và cập nhật được trạng thái. Báo cáo năng suất tính việc cho **từng người**. Import CSV: cột `assigned_to` cho nhiều username ngăn cách `;` (vd `nv1;nv2`).
-- **Thông báo**: tự tạo + gửi email khi giao việc / đổi trạng thái (signals). Badge số chưa đọc trên navbar.
+- **Thông báo**: tự tạo + gửi email khi giao việc / đổi trạng thái (signals). Badge số chưa đọc trên navbar **tự cập nhật 20s/lần** qua AJAX (`/tasks/notifications/count/`) — không cần reload trang.
 - **Điều hướng rõ ràng**: tab đang chọn được tô sáng trên navbar (template tag `nav_active`); thanh breadcrumb tiếng Việt phía trên mỗi trang cho biết đang đứng ở đâu (vd *Tổng quan / Công việc / Chi tiết*).
 
 ### Tính năng Phase 2

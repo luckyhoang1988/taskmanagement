@@ -123,6 +123,28 @@ class SignalTests(BaseSetup):
         )
 
 
+class NotificationCountTests(BaseSetup):
+    """Endpoint JSON trả số thông báo chưa đọc (badge navbar polling 20s)."""
+
+    def test_count_reflects_unread(self):
+        self.make_task()  # tạo 1 thông báo "được giao" cho emp1
+        self.client.login(username='emp1', password='pass12345')
+        resp = self.client.get(reverse('tasks:notification_count'))
+        self.assertEqual(resp.status_code, 200)
+        self.assertEqual(resp.json()['count'], 1)
+
+    def test_count_zero_after_read_all(self):
+        self.make_task()
+        self.emp1.notifications.update(is_read=True)
+        self.client.login(username='emp1', password='pass12345')
+        resp = self.client.get(reverse('tasks:notification_count'))
+        self.assertEqual(resp.json()['count'], 0)
+
+    def test_count_requires_login(self):
+        resp = self.client.get(reverse('tasks:notification_count'))
+        self.assertEqual(resp.status_code, 302)  # redirect tới trang đăng nhập
+
+
 class PermissionTests(BaseSetup):
     def test_employee_cannot_view_others_task(self):
         t = self.make_task(assignees=[self.emp2])

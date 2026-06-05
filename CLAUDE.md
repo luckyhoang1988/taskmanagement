@@ -26,6 +26,7 @@ Hệ thống Quản lý Công việc đội IT (IT Team Task Management System).
 - **Tác vụ định kỳ** viết bằng management command (KHÔNG dùng Celery): `send_deadline_reminders`, `send_report_email`, `spawn_recurring_tasks`, `seed_demo`, `sync_ad_users`.
 - **Active Directory (AD/LDAP)**: bật bằng `AD_*` trong `.env` (tắt khi để trống). Truy vấn LDAP gói trong `accounts/ad.py` (thư viện `ldap3`), KHÔNG rải ra view/command. Mã NV = `sAMAccountName` → `username`. Command `sync_ad_users` tạo/cập nhật/khoá User nguồn AD (cờ `User.ad_synced`, mặc định `role=employee`, mật khẩu local `set_unusable_password`); lọc service account qua `AD_USERNAME_REGEX`. Đăng nhập bằng mật khẩu AD qua `accounts/auth_backends.py:ADBackend` (đầu `AUTHENTICATION_BACKENDS`), tài khoản local rơi xuống `ModelBackend`. Test phải mock `get_ad_members`/`check_credentials`.
 - Query danh sách/dashboard phải `select_related`/`prefetch_related` + annotate, tránh N+1.
+- **Phân trang**: trang danh sách có lọc dùng `Paginator` + truyền `filter_qs` xuống template (view: `params = request.GET.copy(); params.pop('page', None); filter_qs = params.urlencode()`). Link trang ghép `?page=N&{{ filter_qs }}` để **giữ trọn bộ lọc** khi chuyển trang (xem `task_list`, `user_list`). KHÔNG ghép tay từng tham số lọc.
 - CSS theme tím: `--purple #7B68EE`, lavender `#E8E4F3` (xem `static/css/style.css`). Bo góc 16–20px.
 - Template tái sử dụng đặt tên `_partial.html` (vd `tasks/_task_table.html`).
 
