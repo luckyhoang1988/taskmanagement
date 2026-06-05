@@ -96,9 +96,16 @@ def user_list(request):
 
     paginator = Paginator(users, 25)
     page = paginator.get_page(request.GET.get('page'))
+
+    # Querystring giữ lại bộ lọc khi chuyển trang (bỏ tham số page)
+    params = request.GET.copy()
+    params.pop('page', None)
+    filter_qs = params.urlencode()
+
     context = {
         'page_obj': page,
         'users': page.object_list,
+        'filter_qs': filter_qs,
         'role_choices': User.Role.choices,
         'current': {'role': role, 'active': active, 'department': department, 'q': q},
     }

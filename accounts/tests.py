@@ -82,6 +82,39 @@ class AccessControlTests(BaseSetup):
         self.assertEqual(self.client.get(reverse('tasks:task_create')).status_code, 403)
 
 
+class UserListPaginationTests(BaseSetup):
+    """Phân trang trang quản lý người dùng (25 người/trang)."""
+
+    def setUp(self):
+        super().setUp()
+        # Tạo dư người dùng để có nhiều hơn 1 trang (đã có boss + emp = 2).
+        for i in range(30):
+            User.objects.create_user(
+                username=f'nv{i:02d}', password=PASSWORD,
+                role=User.Role.EMPLOYEE, department='Phòng IT',
+            )
+        self.client.force_login(self.manager)
+
+    def test_first_page_limits_to_25(self):
+        resp = self.client.get(reverse('accounts:user_list'))
+        self.assertEqual(resp.status_code, 200)
+        self.assertEqual(len(resp.context['users']), 25)
+        self.assertTrue(resp.context['page_obj'].has_next())
+
+    def test_second_page_holds_remainder(self):
+        resp = self.client.get(reverse('accounts:user_list'), {'page': 2})
+        self.assertEqual(resp.context['page_obj'].number, 2)
+        self.assertFalse(resp.context['page_obj'].has_next())
+
+    def test_filter_preserved_across_pages(self):
+        """filter_qs giữ mọi bộ lọc (gồm department) khi chuyển trang."""
+        resp = self.client.get(reverse('accounts:user_list'), {
+            'department': 'Phòng IT', 'page': 1,
+        })
+        self.assertIn('department=Ph', resp.context['filter_qs'])
+        self.assertNotIn('page', resp.context['filter_qs'])
+
+
 class ChangePasswordTests(BaseSetup):
     """Mọi user (gồm nhân viên) tự đổi mật khẩu trên trang Hồ sơ."""
 
