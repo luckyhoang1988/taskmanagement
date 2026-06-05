@@ -9,8 +9,12 @@ from pathlib import Path
 
 from dotenv import load_dotenv
 import os
+import sys
 
 BASE_DIR = Path(__file__).resolve().parent.parent
+
+# True khi đang chạy `manage.py test` (để gửi thông báo đồng bộ, assert outbox ổn định)
+RUNNING_TESTS = 'test' in sys.argv
 
 # Nạp biến môi trường từ file .env (nếu có)
 load_dotenv(BASE_DIR / '.env')
@@ -50,6 +54,7 @@ INSTALLED_APPS = [
 
 MIDDLEWARE = [
     'django.middleware.security.SecurityMiddleware',
+    'django.middleware.gzip.GZipMiddleware',
     'django.contrib.sessions.middleware.SessionMiddleware',
     'django.middleware.common.CommonMiddleware',
     'django.middleware.csrf.CsrfViewMiddleware',
@@ -156,3 +161,71 @@ DEFAULT_FROM_EMAIL = os.getenv('DEFAULT_FROM_EMAIL', 'ITTMS <no-reply@ittms.loca
 
 # --- App config ---
 DEADLINE_REMINDER_DAYS = int(os.getenv('DEADLINE_REMINDER_DAYS', '1'))
+
+# Gửi email/webhook thông báo ngoài luồng request (thread daemon) để không chặn request.
+# Khi chạy test thì luôn đồng bộ để assert mail.outbox ổn định.
+ASYNC_NOTIFICATIONS = env_bool('ASYNC_NOTIFICATIONS', True) and not RUNNING_TESTS
+
+
+# --- Production hardening ---
+# Chỉ siết khi prod (DEBUG=False). Dev (DEBUG=True) giữ nguyên, các guard không kích hoạt.
+#
+# Bật HTTPS sau này: trong .env đặt SECURE_SSL_REDIRECT=True, SESSION_COOKIE_SECURE=True,
+# CSRF_COOKIE_SECURE=True, SECURE_HSTS_SECONDS=31536000 — KHÔNG cần sửa file này.
+if not DEBUG:
+    # Ép đổi SECRET_KEY trước khi chạy prod — không cho phép key insecure mặc định.
+    if SECRET_KEY.startswith('django-insecure-'):
+        from django.core.exceptions import ImproperlyConfigured
+
+        raise ImproperlyConfigured(
+            'Đặt SECRET_KEY mới trong .env khi DEBUG=False '
+            '(không được dùng key insecure mặc định ở production).'
+        )
+
+# Origin tin cậy cho CSRF (vd http://ittms.cty.local). Bắt buộc khi truy cập qua domain.
+CSRF_TRUSTED_ORIGINS = env_list('CSRF_TRUSTED_ORIGINS', '')
+
+# Đứng sau nginx/load-balancer terminate TLS: tin header để Django biết request là HTTPS.
+SECURE_PROXY_SSL_HEADER = ('HTTP_X_FORWARDED_PROTO', 'https')
+
+# Cờ bảo mật bật theo env. Mặc định False/0 để không phá HTTP nội bộ (chưa có HTTPS).
+SECURE_SSL_REDIRECT = env_bool('SECURE_SSL_REDIRECT', False)
+SESSION_COOKIE_SECURE = env_bool('SESSION_COOKIE_SECURE', False)
+CSRF_COOKIE_SECURE = env_bool('CSRF_COOKIE_SECURE', False)
+SECURE_HSTS_SECONDS = int(os.getenv('SECURE_HSTS_SECONDS', '0'))
+SECURE_HSTS_INCLUDE_SUBDOMAINS = SECURE_HSTS_SECONDS > 0
+SECURE_HSTS_PRELOAD = SECURE_HSTS_SECONDS > 0
+
+# Luôn bật — an toàn cả khi chạy HTTP.
+SESSION_COOKIE_HTTPONLY = True
+CSRF_COOKIE_HTTPONLY = True
+SECURE_CONTENT_TYPE_NOSNIFF = True
+X_FRAME_OPTIONS = 'DENY'
+
+
+# --- Logging (ra stdout để Docker thu log) ---
+LOGGING = {
+    'version': 1,
+    'disable_existing_loggers': False,
+    'formatters': {
+        'simple': {'format': '[{asctime}] {levelname} {name}: {message}', 'style': '{'},
+    },
+    'handlers': {
+        'console': {
+            'class': 'logging.StreamHandler',
+            'stream': sys.stdout,
+            'formatter': 'simple',
+        },
+    },
+    'root': {
+        'handlers': ['console'],
+        'level': os.getenv('LOG_LEVEL', 'INFO').strip().upper(),
+    },
+    'loggers': {
+        'django': {
+            'handlers': ['console'],
+            'level': os.getenv('LOG_LEVEL', 'INFO').strip().upper(),
+            'propagate': False,
+        },
+    },
+}

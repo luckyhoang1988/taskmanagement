@@ -1,9 +1,12 @@
 {% extends 'base.html' %}
 {% block title %}Danh sách công việc{% endblock %}
+{% block breadcrumb_items %}
+  <li class="breadcrumb-item active" aria-current="page">Công việc</li>
+{% endblock %}
 {% block content %}
 <div class="d-flex justify-content-between align-items-center mb-3">
     <h3 class="mb-0"><i class="bi bi-list-task"></i> Công việc</h3>
-    {% if user.is_manager %}
+    {% if perms.tasks.manage_tasks %}
     <div class="d-flex gap-2">
         <a href="{% url 'tasks:task_import' %}" class="btn btn-outline-primary"><i class="bi bi-upload"></i> Nhập CSV</a>
         <a href="{% url 'tasks:task_create' %}" class="btn btn-primary"><i class="bi bi-plus-circle"></i> Tạo công việc</a>
@@ -64,6 +67,14 @@
                 <label class="form-label small mb-1">đến ngày</label>
                 <input type="date" name="date_to" value="{{ current.date_to }}" class="form-control">
             </div>
+            <div class="col-md-2">
+                <label class="form-label small mb-1">Số dòng/trang</label>
+                <select name="per_page" class="form-select" data-autosubmit>
+                    <option value="20" {% if current.per_page == 20 %}selected{% endif %}>20</option>
+                    <option value="30" {% if current.per_page == 30 %}selected{% endif %}>30</option>
+                    <option value="50" {% if current.per_page == 50 %}selected{% endif %}>50</option>
+                </select>
+            </div>
             <div class="col-md-3 d-flex gap-2">
                 <button type="submit" class="btn btn-primary"><i class="bi bi-search"></i> Lọc</button>
                 <a href="{% url 'tasks:task_list' %}" class="btn btn-outline-secondary"><i class="bi bi-x-circle"></i> Xóa</a>
@@ -72,7 +83,7 @@
     </div>
 </div>
 
-{% if user.is_manager %}
+{% if perms.tasks.manage_tasks %}
 {# Form bulk action — checkbox trong bảng liên kết qua thuộc tính form="bulk-form" #}
 <form method="post" action="{% url 'tasks:task_bulk_action' %}" id="bulk-form">{% csrf_token %}</form>
 <div class="card mb-2" id="bulk-bar" style="display:none">
@@ -82,7 +93,7 @@
             {% for value, label in status_choices %}<option value="{{ value }}">{{ label }}</option>{% endfor %}
         </select>
         <button class="btn btn-sm btn-outline-primary" form="bulk-form" name="bulk_action" value="set_status">Đổi trạng thái</button>
-        <select name="new_assignee" class="form-select form-select-sm w-auto" form="bulk-form">
+        <select name="new_assignee" class="form-select form-select-sm js-multiselect" form="bulk-form" multiple data-placeholder="Gán lại cho...">
             {% for m in members %}<option value="{{ m.id }}">{{ m.display_name }}</option>{% endfor %}
         </select>
         <button class="btn btn-sm btn-outline-primary" form="bulk-form" name="bulk_action" value="reassign">Gán lại</button>
@@ -94,7 +105,25 @@
 
 <div class="card">
     <div class="card-body">
-        {% include 'tasks/_task_table.html' with tasks=tasks show_assignee=user.is_manager selectable=user.is_manager %}
+        {% include 'tasks/_task_table.html' with tasks=tasks show_assignee=perms.tasks.manage_tasks selectable=perms.tasks.manage_tasks %}
     </div>
 </div>
+
+{% if page_obj.paginator.num_pages > 1 %}
+<nav class="mt-3" aria-label="Phân trang công việc">
+    <ul class="pagination justify-content-center mb-0">
+        {% if page_obj.has_previous %}
+        <li class="page-item"><a class="page-link" href="?page={{ page_obj.previous_page_number }}{% if filter_qs %}&{{ filter_qs }}{% endif %}">«</a></li>
+        {% else %}
+        <li class="page-item disabled"><span class="page-link">«</span></li>
+        {% endif %}
+        <li class="page-item disabled"><span class="page-link">Trang {{ page_obj.number }}/{{ page_obj.paginator.num_pages }} · {{ page_obj.paginator.count }} việc</span></li>
+        {% if page_obj.has_next %}
+        <li class="page-item"><a class="page-link" href="?page={{ page_obj.next_page_number }}{% if filter_qs %}&{{ filter_qs }}{% endif %}">»</a></li>
+        {% else %}
+        <li class="page-item disabled"><span class="page-link">»</span></li>
+        {% endif %}
+    </ul>
+</nav>
+{% endif %}
 {% endblock %}

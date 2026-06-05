@@ -1,5 +1,9 @@
 {% extends 'base.html' %}
 {% block title %}{{ project.name }}{% endblock %}
+{% block breadcrumb_items %}
+  <li class="breadcrumb-item"><a href="{% url 'tasks:project_list' %}">Dự án</a></li>
+  <li class="breadcrumb-item active" aria-current="page">{{ project.name }}</li>
+{% endblock %}
 {% block content %}
 <div class="d-flex justify-content-between align-items-center mb-3">
     <h3 class="mb-0"><span class="badge" style="background:{{ project.color }}">&nbsp;</span> {{ project.name }}</h3>

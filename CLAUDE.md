@@ -16,10 +16,11 @@ Hệ thống Quản lý Công việc đội IT (IT Team Task Management System).
 - **Django thuần**: session auth + **DTL template server-rendered** + Bootstrap 5. KHÔNG dùng DRF/JWT/SPA. KHÔNG dùng Jinja2.
 - Chỉ dùng AJAX + `JsonResponse` cho vài điểm động (Kanban kéo-thả, calendar feed).
 - 3 app: `accounts` (User custom + auth), `tasks` (nghiệp vụ chính), `reports` (báo cáo + export).
-- Custom user: `AUTH_USER_MODEL = 'accounts.User'` (có `role` manager/employee). Dùng `request.user.is_manager`.
+- Custom user: `AUTH_USER_MODEL = 'accounts.User'` (có `role` manager/employee). `is_manager` chỉ để hiển thị; phân quyền dựa trên permission (xem Quy ước code).
 
 ## Quy ước code
-- **Phân quyền**: view của Manager dùng `@manager_required` (trong `tasks/decorators.py`). Employee chỉ thao tác task `assigned_to` chính mình — kiểm tra rõ ràng, raise `PermissionDenied` nếu vi phạm.
+- **Phân quyền (per-permission)**: dùng Group + Permission gốc Django. 5 capability ở `accounts/permissions.py` (`accounts.manage_users`, `tasks.manage_tasks`/`manage_team`/`view_reports`, `tasks.manage_projects`). `role` là preset — signal `accounts/signals.py` đồng bộ manager vào nhóm "Quản lý". View cần quyền bọc `@permission_required_ittms('app.codename')` (trong `tasks/decorators.py`); phạm vi "xem mọi việc" kiểm tra `has_perm('tasks.manage_tasks')`; template dùng `{% if perms.app.codename %}`. Employee chỉ thao tác task mình nằm trong danh sách `assignees` (Task.is_assignee) — raise `PermissionDenied` nếu vi phạm. Trang quản trị user: `accounts:user_list` (cần `accounts.manage_users`).
+- **Người thực hiện = nhiều người**: `Task.assignees` là **ManyToMany** (1 việc giao nhiều nhân viên), related_name `assigned_tasks`. Vì M2M chưa sẵn trong `post_save`, thông báo "được giao" đi qua `m2m_changed` (`on_assignees_changed`). View gán `task._actor = request.user` trước khi save để signal ghi đúng người đổi trạng thái. Lọc/đếm qua M2M nhớ `.distinct()`. Dùng helper `task.assignee_names()` để hiển thị.
 - **Thông báo & side-effect** đặt trong `tasks/signals.py` (post_save/pre_save), KHÔNG nhồi vào view. Email dùng `send_html_email(subject, template, ctx, recipient)` + tôn trọng `NotificationPreference` qua `pref_allows(user, attr)`.
 - **Email** có cặp template `templates/emails/<tên>.html` + `.txt`. Backend: `console` khi dev, `smtp` khi prod.
 - **Tác vụ định kỳ** viết bằng management command (KHÔNG dùng Celery): `send_deadline_reminders`, `send_report_email`, `spawn_recurring_tasks`, `seed_demo`.

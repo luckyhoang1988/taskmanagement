@@ -1,0 +1,57 @@
+{% extends 'base.html' %}
+{% block title %}{% if mode == 'create' %}Thêm người dùng{% else %}Sửa người dùng{% endif %}{% endblock %}
+{% block breadcrumb_items %}
+  <li class="breadcrumb-item"><a href="{% url 'accounts:user_list' %}">Người dùng</a></li>
+  <li class="breadcrumb-item active" aria-current="page">{% if mode == 'create' %}Thêm mới{% else %}{{ target.display_name }}{% endif %}</li>
+{% endblock %}
+{% block content %}
+<div class="row justify-content-center">
+    <div class="col-lg-8">
+        <h3 class="mb-3">
+            <i class="bi bi-person-gear"></i>
+            {% if mode == 'create' %}Thêm người dùng mới{% else %}Chỉnh sửa: {{ target.display_name }}{% endif %}
+        </h3>
+        {% if is_self %}
+        <div class="alert alert-info py-2 small"><i class="bi bi-info-circle"></i> Bạn đang chỉnh sửa tài khoản của chính mình — không thể tự khóa hoặc tự gỡ quyền quản lý người dùng.</div>
+        {% endif %}
+        <div class="card"><div class="card-body">
+            <form method="post">
+                {% csrf_token %}
+                {% if form.non_field_errors %}<div class="alert alert-danger py-2">{{ form.non_field_errors }}</div>{% endif %}
+                <div class="row g-3">
+                {% for field in form %}
+                {% if field.name == 'capabilities' %}
+                <div class="col-12">
+                    <label class="form-label fw-semibold mb-1">{{ field.label }}</label>
+                    <div class="border rounded p-2 bg-light cap-grid">
+                        {{ field }}
+                    </div>
+                    {% if field.help_text %}<div class="form-text">{{ field.help_text }}</div>{% endif %}
+                    {% for error in field.errors %}<div class="text-danger small">{{ error }}</div>{% endfor %}
+                </div>
+                {% elif field.name == 'is_active' %}
+                <div class="col-12">
+                    <div class="form-check form-switch">
+                        {{ field }} <label class="form-check-label">{{ field.label }}</label>
+                    </div>
+                    {% for error in field.errors %}<div class="text-danger small">{{ error }}</div>{% endfor %}
+                </div>
+                {% else %}
+                <div class="col-md-6">
+                    <label class="form-label mb-1">{{ field.label }}</label>
+                    {{ field }}
+                    {% if field.help_text %}<div class="form-text">{{ field.help_text }}</div>{% endif %}
+                    {% for error in field.errors %}<div class="text-danger small">{{ error }}</div>{% endfor %}
+                </div>
+                {% endif %}
+                {% endfor %}
+                </div>
+                <div class="mt-4 d-flex gap-2">
+                    <button type="submit" class="btn btn-primary"><i class="bi bi-save"></i> Lưu</button>
+                    <a href="{% url 'accounts:user_list' %}" class="btn btn-outline-secondary">Hủy</a>
+                </div>
+            </form>
+        </div></div>
+    </div>
+</div>
+{% endblock %}

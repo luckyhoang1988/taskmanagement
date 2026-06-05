@@ -1,5 +1,9 @@
 {% extends 'base.html' %}
 {% block title %}Nhập CSV{% endblock %}
+{% block breadcrumb_items %}
+  <li class="breadcrumb-item"><a href="{% url 'tasks:task_list' %}">Công việc</a></li>
+  <li class="breadcrumb-item active" aria-current="page">Nhập CSV</li>
+{% endblock %}
 {% block content %}
 <div class="row justify-content-center">
     <div class="col-lg-8">
@@ -23,12 +27,12 @@
                 <p class="text-muted mb-2">Dòng đầu là tiêu đề cột. Các cột:</p>
                 <code>title, description, assigned_to, priority, deadline, estimated_hours</code>
                 <ul class="mt-2 mb-0 text-muted">
-                    <li><strong>assigned_to</strong>: username của nhân viên (vd: nv1)</li>
+                    <li><strong>assigned_to</strong>: username nhân viên. Giao nhiều người thì ngăn cách bằng dấu chấm phẩy, vd <code>nv1;nv2</code></li>
                     <li><strong>priority</strong>: low / medium / high / critical (mặc định medium)</li>
                     <li><strong>deadline</strong>: định dạng <code>YYYY-MM-DD HH:MM</code></li>
                     <li><strong>estimated_hours</strong>: số giờ (có thể để trống)</li>
                 </ul>
-                <p class="mt-2 mb-0">Ví dụ: <code>Sửa bug login,Mô tả...,nv1,high,2026-07-01 09:00,4</code></p>
+                <p class="mt-2 mb-0">Ví dụ: <code>Sửa bug login,Mô tả...,nv1;nv2,high,2026-07-01 09:00,4</code></p>
             </div>
         </div>
     </div>

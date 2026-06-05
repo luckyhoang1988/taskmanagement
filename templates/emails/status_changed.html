@@ -5,6 +5,6 @@
 <table cellpadding="6" style="font-size:14px;">
     <tr><td style="color:#6B6B7B;">Trạng thái mới:</td><td><strong>{{ task.get_status_display }}</strong></td></tr>
     <tr><td style="color:#6B6B7B;">Tiến độ:</td><td>{{ task.progress_percentage }}%</td></tr>
-    <tr><td style="color:#6B6B7B;">Người thực hiện:</td><td>{{ task.assigned_to.display_name }}</td></tr>
+    <tr><td style="color:#6B6B7B;">Người thực hiện:</td><td>{{ task.assignee_names }}</td></tr>
 </table>
 {% endblock %}

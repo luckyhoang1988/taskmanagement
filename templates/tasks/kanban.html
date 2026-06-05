@@ -1,26 +1,59 @@
 {% extends 'base.html' %}
+{% load static %}
 {% block title %}Kanban{% endblock %}
+{% block breadcrumb_items %}
+  <li class="breadcrumb-item active" aria-current="page">Kanban</li>
+{% endblock %}
 {% block content %}
-<div class="d-flex justify-content-between align-items-center mb-3">
-    <h3 class="mb-0"><i class="bi bi-kanban"></i> Bảng Kanban</h3>
-    <form method="get" class="d-flex">
-        <select name="project" class="form-select form-select-sm" data-autosubmit>
-            <option value="">Tất cả dự án</option>
-            {% for p in projects %}
-            <option value="{{ p.id }}" {% if current_project == p.id|stringformat:'s' %}selected{% endif %}>{{ p.name }}</option>
-            {% endfor %}
-        </select>
-    </form>
+<h3 class="mb-3"><i class="bi bi-kanban"></i> Bảng Kanban</h3>
+
+<div class="card mb-3">
+    <div class="card-body">
+        <form method="get" class="row g-2 align-items-end">
+            <div class="col-md-3">
+                <label class="form-label small mb-1">Dự án</label>
+                <select name="project" class="form-select" data-autosubmit>
+                    <option value="">Tất cả</option>
+                    {% for p in projects %}
+                    <option value="{{ p.id }}" {% if current.project == p.id|stringformat:'s' %}selected{% endif %}>{{ p.name }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+            {% if members %}
+            <div class="col-md-3">
+                <label class="form-label small mb-1">Người thực hiện</label>
+                <select name="assignee" class="form-select" data-autosubmit>
+                    <option value="">Tất cả</option>
+                    {% for m in members %}
+                    <option value="{{ m.id }}" {% if current.assignee == m.id|stringformat:'s' %}selected{% endif %}>{{ m.display_name }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+            {% endif %}
+            <div class="col-md-2">
+                <label class="form-label small mb-1">Hạn từ ngày</label>
+                <input type="date" name="date_from" value="{{ current.date_from }}" class="form-control">
+            </div>
+            <div class="col-md-2">
+                <label class="form-label small mb-1">đến ngày</label>
+                <input type="date" name="date_to" value="{{ current.date_to }}" class="form-control">
+            </div>
+            <div class="col-md-2 d-flex gap-2">
+                <button type="submit" class="btn btn-primary"><i class="bi bi-search"></i> Lọc</button>
+                <a href="{% url 'tasks:kanban' %}" class="btn btn-outline-secondary"><i class="bi bi-x-circle"></i> Xóa</a>
+            </div>
+        </form>
+    </div>
 </div>
 
-<div class="row g-3 kanban-board">
+<div class="row g-3 kanban-board" data-update-url="{% url 'tasks:kanban_update_status' %}">
     {% for col in columns %}
     <div class="col-md-3">
         <div class="card h-100">
             <div class="card-header bg-{{ col.tasks.0.status_color|default:'light' }} bg-opacity-10 fw-semibold">
                 {{ col.label }} <span class="badge bg-secondary">{{ col.tasks|length }}</span>
             </div>
-            <div class="card-body kanban-col" data-status="{{ col.value }}" style="min-height:200px">
+            <div class="card-body kanban-col" data-status="{{ col.value }}">
                 {% for t in col.tasks %}
                 <div class="kanban-card card mb-2" draggable="true" data-task-id="{{ t.pk }}">
                     <div class="card-body p-2">
@@ -29,7 +62,7 @@
                             <span class="badge bg-{{ t.priority_color }}">{{ t.get_priority_display }}</span>
                             {% if t.is_overdue %}<span class="badge bg-danger">Quá hạn</span>{% endif %}
                         </div>
-                        <div class="small text-muted mt-1"><i class="bi bi-person"></i> {{ t.assigned_to.display_name }}</div>
+                        <div class="small text-muted mt-1"><i class="bi bi-people"></i> {{ t.assignee_names }}</div>
                     </div>
                 </div>
                 {% endfor %}
@@ -41,42 +74,5 @@
 {% endblock %}
 
 {% block scripts %}
-<style>
-.kanban-card { cursor: grab; }
-.kanban-card.dragging { opacity: 0.5; }
-.kanban-col.drag-over { background: rgba(123,104,238,0.08); border-radius: 8px; }
-</style>
-<script>
-const csrftoken = document.cookie.split('; ').find(r => r.startsWith('csrftoken='))?.split('=')[1];
-let dragged = null;
-
-document.querySelectorAll('.kanban-card').forEach(card => {
-    card.addEventListener('dragstart', () => { dragged = card; card.classList.add('dragging'); });
-    card.addEventListener('dragend', () => card.classList.remove('dragging'));
-});
-
-document.querySelectorAll('.kanban-col').forEach(col => {
-    col.addEventListener('dragover', e => { e.preventDefault(); col.classList.add('drag-over'); });
-    col.addEventListener('dragleave', () => col.classList.remove('drag-over'));
-    col.addEventListener('drop', e => {
-        e.preventDefault();
-        col.classList.remove('drag-over');
-        if (!dragged) return;
-        const taskId = dragged.dataset.taskId;
-        const newStatus = col.dataset.status;
-        const body = new URLSearchParams({ task_id: taskId, status: newStatus });
-        fetch("{% url 'tasks:kanban_update_status' %}", {
-            method: 'POST',
-            headers: { 'X-CSRFToken': csrftoken, 'Content-Type': 'application/x-www-form-urlencoded' },
-            body: body,
-        }).then(r => r.json()).then(data => {
-            if (data.ok) {
-                col.appendChild(dragged);
-            } else {
-                alert(data.error || 'Cập nhật thất bại');
-            }
-        }).catch(() => alert('Lỗi kết nối'));
-    });
-});
-</script>
+<script src="{% static 'js/kanban.js' %}"></script>
 {% endblock %}

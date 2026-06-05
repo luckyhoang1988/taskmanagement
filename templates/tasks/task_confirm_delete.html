@@ -1,5 +1,10 @@
 {% extends 'base.html' %}
 {% block title %}Xóa công việc{% endblock %}
+{% block breadcrumb_items %}
+  <li class="breadcrumb-item"><a href="{% url 'tasks:task_list' %}">Công việc</a></li>
+  <li class="breadcrumb-item"><a href="{{ task.get_absolute_url }}">{{ task.title }}</a></li>
+  <li class="breadcrumb-item active" aria-current="page">Xóa</li>
+{% endblock %}
 {% block content %}
 <div class="row justify-content-center">
     <div class="col-lg-6">

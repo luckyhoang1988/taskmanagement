@@ -18,6 +18,12 @@ urlpatterns = [
     path('tasks/<int:pk>/subtask/', views.add_subtask, name='add_subtask'),
     path('tasks/<int:pk>/attach/', views.attachment_upload, name='attachment_upload'),
     path('attachments/<int:pk>/delete/', views.attachment_delete, name='attachment_delete'),
+    path('tasks/<int:pk>/clone/', views.task_clone, name='task_clone'),
+    path('tasks/<int:pk>/follow/', views.task_follow_toggle, name='task_follow_toggle'),
+    # Checklist
+    path('tasks/<int:pk>/checklist/add/', views.checklist_add, name='checklist_add'),
+    path('checklist/<int:pk>/toggle/', views.checklist_toggle, name='checklist_toggle'),
+    path('checklist/<int:pk>/delete/', views.checklist_delete, name='checklist_delete'),
     # Kanban & Calendar
     path('kanban/', views.kanban, name='kanban'),
     path('kanban/update/', views.kanban_update_status, name='kanban_update_status'),

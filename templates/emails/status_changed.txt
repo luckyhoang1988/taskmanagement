@@ -1,4 +1,4 @@
 Xin chào {{ recipient.display_name }},
 
 Công việc "{{ task.title }}" đã chuyển sang trạng thái {{ task.get_status_display }}
-(tiến độ {{ task.progress_percentage }}%) bởi {{ task.assigned_to.display_name }}.
+(tiến độ {{ task.progress_percentage }}%) bởi {{ actor.display_name }}.

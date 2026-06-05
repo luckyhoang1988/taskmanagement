@@ -1,5 +1,6 @@
 from django.conf import settings
 from django.db import models
+from django.db.models import Count, Q
 from django.urls import reverse
 from django.utils import timezone
 
@@ -24,6 +25,9 @@ class Project(models.Model):
         verbose_name = 'Dự án'
         verbose_name_plural = 'Dự án'
         ordering = ['name']
+        permissions = [
+            ('manage_projects', 'Quản lý dự án'),
+        ]
 
     def __str__(self):
         return self.name
@@ -33,7 +37,7 @@ class Project(models.Model):
 
 
 class Task(models.Model):
-    """Công việc được Manager tạo và giao cho một Employee."""
+    """Công việc được Manager tạo và giao cho một hoặc nhiều Employee."""
 
     class Priority(models.TextChoices):
         LOW = 'low', 'Thấp'
@@ -61,9 +65,8 @@ class Task(models.Model):
     status = models.CharField(
         'Trạng thái', max_length=20, choices=Status.choices, default=Status.NEW
     )
-    assigned_to = models.ForeignKey(
+    assignees = models.ManyToManyField(
         settings.AUTH_USER_MODEL,
-        on_delete=models.CASCADE,
         related_name='assigned_tasks',
         verbose_name='Người thực hiện',
     )
@@ -115,18 +118,30 @@ class Task(models.Model):
     )
     recurrence_until = models.DateField('Lặp đến ngày', null=True, blank=True)
     next_occurrence_created = models.BooleanField(default=False, editable=False)
+    followers = models.ManyToManyField(
+        settings.AUTH_USER_MODEL,
+        related_name='followed_tasks',
+        blank=True,
+        verbose_name='Người theo dõi',
+    )
 
     class Meta:
         verbose_name = 'Công việc'
         verbose_name_plural = 'Công việc'
         ordering = ['-created_at']
+        permissions = [
+            ('manage_tasks', 'Quản lý công việc của mọi người'),
+            ('manage_team', 'Xem thông tin nhóm'),
+            ('view_reports', 'Xem & xuất báo cáo'),
+        ]
         indexes = [
-            models.Index(fields=['assigned_to']),
             models.Index(fields=['status']),
             models.Index(fields=['deadline']),
             models.Index(fields=['created_at']),
             models.Index(fields=['project']),
             models.Index(fields=['parent']),
+            # Hỗ trợ truy vấn quá hạn: deadline < now AND status != done
+            models.Index(fields=['status', 'deadline']),
         ]
 
     def __str__(self):
@@ -134,6 +149,15 @@ class Task(models.Model):
 
     def get_absolute_url(self):
         return reverse('tasks:task_detail', args=[self.pk])
+
+    # --- Người thực hiện (nhiều người) ---
+    def assignee_names(self):
+        """Chuỗi tên các người được giao, ngăn cách bằng dấu phẩy."""
+        return ', '.join(u.display_name() for u in self.assignees.all())
+
+    def is_assignee(self, user):
+        """User có nằm trong danh sách người thực hiện không."""
+        return self.assignees.filter(pk=user.pk).exists()
 
     @property
     def is_overdue(self):
@@ -151,12 +175,29 @@ class Task(models.Model):
     @property
     def subtask_progress(self):
         """Tỉ lệ % công việc con đã hoàn thành (None nếu không có con)."""
-        subs = self.subtasks.all()
-        total = len(subs)
-        if not total:
+        agg = self.subtasks.aggregate(
+            total=Count('id'),
+            done=Count('id', filter=Q(status=self.Status.DONE)),
+        )
+        if not agg['total']:
             return None
-        done = sum(1 for s in subs if s.status == self.Status.DONE)
-        return round(done / total * 100)
+        return round(agg['done'] / agg['total'] * 100)
+
+    # --- Checklist ---
+    @property
+    def checklist_progress(self):
+        """(số mục đã tick, tổng mục, %) của checklist; None nếu chưa có mục."""
+        agg = self.checklist.aggregate(
+            total=Count('id'),
+            done=Count('id', filter=Q(is_done=True)),
+        )
+        if not agg['total']:
+            return None
+        return {
+            'done': agg['done'],
+            'total': agg['total'],
+            'percent': round(agg['done'] / agg['total'] * 100),
+        }
 
     # --- Dependencies ---
     def blocking_dependencies(self):
@@ -373,3 +414,53 @@ class WebhookEndpoint(models.Model):
 
     def matches(self, event):
         return self.is_active and self.event in (event, self.Event.ALL)
+
+
+class ChecklistItem(models.Model):
+    """Một mục việc nhỏ (tick hoàn thành) bên trong một task."""
+
+    task = models.ForeignKey(
+        Task, on_delete=models.CASCADE, related_name='checklist', verbose_name='Công việc'
+    )
+    text = models.CharField('Nội dung', max_length=255)
+    is_done = models.BooleanField('Đã xong', default=False)
+    order = models.PositiveIntegerField('Thứ tự', default=0)
+    created_at = models.DateTimeField('Tạo lúc', auto_now_add=True)
+
+    class Meta:
+        verbose_name = 'Mục checklist'
+        verbose_name_plural = 'Checklist'
+        ordering = ['order', 'id']
+
+    def __str__(self):
+        return self.text
+
+
+def clone_task(task, created_by, **overrides):
+    """Tạo bản sao của ``task`` (kèm assignees + checklist), trạng thái về Mới.
+
+    Không sao chép depends_on / recurrence / subtask. ``overrides`` cho phép
+    ghi đè field (vd deadline) khi dùng cho task lặp lại.
+    """
+    fields = {
+        'title': f'{task.title} (bản sao)',
+        'description': task.description,
+        'priority': task.priority,
+        'created_by': created_by,
+        'project': task.project,
+        'deadline': task.deadline,
+        'estimated_hours': task.estimated_hours,
+        'status': Task.Status.NEW,
+    }
+    fields.update(overrides)
+    new_task = Task.objects.create(**fields)
+    # Sao chép người thực hiện (kích hoạt m2m_changed → thông báo cho từng người)
+    new_task.assignees.set(task.assignees.all())
+    # Sao chép checklist (tick về chưa xong)
+    items = [
+        ChecklistItem(task=new_task, text=it.text, order=it.order)
+        for it in task.checklist.all()
+    ]
+    if items:
+        ChecklistItem.objects.bulk_create(items)
+    return new_task

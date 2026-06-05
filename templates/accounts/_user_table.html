@@ -1,0 +1,61 @@
+{# Bảng người dùng tái sử dụng. Cần biến: users #}
+<div class="table-responsive">
+    <table class="table table-hover align-middle mb-0">
+        <thead>
+            <tr>
+                <th>Người dùng</th>
+                <th>Email</th>
+                <th>Vai trò</th>
+                <th>Phòng ban</th>
+                <th class="text-center">Việc</th>
+                <th>Trạng thái</th>
+                <th class="text-end">Thao tác</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for u in users %}
+            <tr>
+                <td>
+                    <i class="bi bi-person-circle me-1" style="color:var(--purple)"></i>
+                    <strong>{{ u.display_name }}</strong>
+                    <div class="small text-muted">@{{ u.username }}</div>
+                </td>
+                <td class="small">{{ u.email|default:"—" }}</td>
+                <td>
+                    {% if u.role == 'manager' %}
+                    <span class="badge bg-primary">{{ u.get_role_display }}</span>
+                    {% else %}
+                    <span class="badge bg-secondary">{{ u.get_role_display }}</span>
+                    {% endif %}
+                </td>
+                <td class="small">{{ u.department|default:"—" }}</td>
+                <td class="text-center">{{ u.assigned_count }}</td>
+                <td>
+                    {% if u.is_active %}
+                    <span class="badge bg-success-subtle text-success">Đang hoạt động</span>
+                    {% else %}
+                    <span class="badge bg-danger-subtle text-danger">Đã khóa</span>
+                    {% endif %}
+                </td>
+                <td class="text-end text-nowrap">
+                    <a href="{% url 'accounts:user_edit' u.pk %}" class="btn btn-sm btn-outline-primary" title="Sửa"><i class="bi bi-pencil"></i></a>
+                    <a href="{% url 'accounts:user_reset_password' u.pk %}" class="btn btn-sm btn-outline-secondary" title="Đặt lại mật khẩu"><i class="bi bi-key"></i></a>
+                    {% if u.pk != request.user.pk %}
+                    <form method="post" action="{% url 'accounts:user_toggle_active' u.pk %}" class="d-inline">
+                        {% csrf_token %}
+                        {% if u.is_active %}
+                        <button class="btn btn-sm btn-outline-warning" title="Khóa tài khoản"><i class="bi bi-lock"></i></button>
+                        {% else %}
+                        <button class="btn btn-sm btn-outline-success" title="Mở khóa"><i class="bi bi-unlock"></i></button>
+                        {% endif %}
+                    </form>
+                    <a href="{% url 'accounts:user_delete' u.pk %}" class="btn btn-sm btn-outline-danger" title="Xóa"><i class="bi bi-trash"></i></a>
+                    {% endif %}
+                </td>
+            </tr>
+            {% empty %}
+            <tr><td colspan="7" class="text-center text-muted py-4">Không có người dùng nào.</td></tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</div>

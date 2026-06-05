@@ -3,7 +3,7 @@
 <table class="table table-hover align-middle">
     <thead>
         <tr>
-            {% if selectable %}<th style="width:32px"><input type="checkbox" class="form-check-input" data-check-all></th>{% endif %}
+            {% if selectable %}<th class="checkbox-col"><input type="checkbox" class="form-check-input" data-check-all></th>{% endif %}
             <th>Tiêu đề</th>
             {% if show_assignee %}<th>Người thực hiện</th>{% endif %}
             <th>Ưu tiên</th>
@@ -17,10 +17,10 @@
         <tr>
             {% if selectable %}<td><input type="checkbox" class="form-check-input" name="task_ids" value="{{ task.pk }}" form="bulk-form" data-row-check></td>{% endif %}
             <td><a href="{{ task.get_absolute_url }}" class="fw-semibold text-decoration-none">{{ task.title }}</a></td>
-            {% if show_assignee %}<td>{{ task.assigned_to.display_name }}</td>{% endif %}
+            {% if show_assignee %}<td>{{ task.assignee_names }}</td>{% endif %}
             <td><span class="badge bg-{{ task.priority_color }}">{{ task.get_priority_display }}</span></td>
             <td><span class="badge bg-{{ task.status_color }}">{{ task.get_status_display }}</span></td>
-            <td style="min-width:90px">
+            <td class="progress-col">
                 <div class="progress"><div class="progress-bar" style="width: {{ task.progress_percentage }}%"></div></div>
                 <small class="text-muted">{{ task.progress_percentage }}%</small>
             </td>

@@ -23,9 +23,15 @@ class User(AbstractUser):
     position = models.CharField('Chức vụ', max_length=100, blank=True)
     phone = models.CharField('Số điện thoại', max_length=20, blank=True)
 
+    # Các quyền chi tiết (capability) toàn hệ thống — xem accounts/permissions.py.
+    # 'manage_users' được khai báo tại đây vì gắn với model User; các quyền còn lại
+    # gắn vào model tasks.Task / tasks.Project.
     class Meta:
         verbose_name = 'Người dùng'
         verbose_name_plural = 'Người dùng'
+        permissions = [
+            ('manage_users', 'Quản lý người dùng & phân quyền'),
+        ]
 
     @property
     def is_manager(self):

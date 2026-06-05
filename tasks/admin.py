@@ -1,6 +1,7 @@
 from django.contrib import admin
 
 from .models import (
+    ChecklistItem,
     NotificationPreference,
     Project,
     Task,
@@ -43,15 +44,24 @@ class TaskActivityInline(admin.TabularInline):
     readonly_fields = ('user', 'action', 'old_value', 'new_value', 'timestamp')
 
 
+class ChecklistItemInline(admin.TabularInline):
+    model = ChecklistItem
+    extra = 0
+
+
 @admin.register(Task)
 class TaskAdmin(admin.ModelAdmin):
-    list_display = ('title', 'project', 'assigned_to', 'priority', 'status', 'recurrence', 'deadline')
-    list_filter = ('status', 'priority', 'project', 'recurrence', 'assigned_to')
+    list_display = ('title', 'project', 'show_assignees', 'priority', 'status', 'recurrence', 'deadline')
+    list_filter = ('status', 'priority', 'project', 'recurrence', 'assignees')
     search_fields = ('title', 'description')
     date_hierarchy = 'deadline'
-    autocomplete_fields = ('assigned_to', 'created_by', 'parent')
-    filter_horizontal = ('depends_on',)
-    inlines = (TaskCommentInline, TaskActivityInline)
+    autocomplete_fields = ('created_by', 'parent')
+    filter_horizontal = ('depends_on', 'assignees')
+    inlines = (ChecklistItemInline, TaskCommentInline, TaskActivityInline)
+
+    @admin.display(description='Người thực hiện')
+    def show_assignees(self, obj):
+        return obj.assignee_names()
 
 
 @admin.register(TaskNotification)

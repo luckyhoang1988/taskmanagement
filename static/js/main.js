@@ -33,4 +33,38 @@ document.addEventListener('DOMContentLoaded', function () {
             refreshBulk();
         });
     }
+
+    // Checklist: tick/bỏ tick qua AJAX (cập nhật gạch ngang + thanh tiến độ)
+    var csrftoken = document.cookie.split('; ').find(function (r) {
+        return r.startsWith('csrftoken=');
+    });
+    csrftoken = csrftoken ? csrftoken.split('=')[1] : '';
+    document.querySelectorAll('.js-checklist-toggle').forEach(function (cb) {
+        cb.addEventListener('change', function () {
+            var input = this;
+            fetch(input.dataset.url, {
+                method: 'POST',
+                headers: { 'X-CSRFToken': csrftoken, 'Content-Type': 'application/x-www-form-urlencoded' },
+            }).then(function (r) { return r.json(); }).then(function (data) {
+                if (!data.ok) return;
+                var label = input.closest('label').querySelector('.js-checklist-text');
+                if (label) label.classList.toggle('text-decoration-line-through', data.is_done);
+                if (label) label.classList.toggle('text-muted', data.is_done);
+                var bar = document.getElementById('checklist-bar');
+                if (bar && data.progress) bar.style.width = data.progress.percent + '%';
+            }).catch(function () { input.checked = !input.checked; });
+        });
+    });
+
+    // Chọn nhiều nhân viên: bấm mới mở, có ô tìm kiếm (Tom Select)
+    if (window.TomSelect) {
+        document.querySelectorAll('select.js-multiselect').forEach(function (el) {
+            new TomSelect(el, {
+                plugins: ['remove_button'],
+                maxOptions: null,
+                placeholder: el.getAttribute('data-placeholder') || 'Chọn...',
+                hideSelected: true,
+            });
+        });
+    }
 });

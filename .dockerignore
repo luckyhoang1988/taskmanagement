@@ -1,0 +1,21 @@
+# Giữ image gọn — không copy thứ không cần vào build context.
+venv/
+db.sqlite3
+.env
+__pycache__/
+*.pyc
+*.pyo
+.git/
+.gitignore
+media/
+staticfiles/
+.claude/
+.vscode/
+.idea/
+*.md
+!README.md
+plan_500.md
+lenhchayserrver.txt
+.pytest_cache/
+.coverage
+htmlcov/

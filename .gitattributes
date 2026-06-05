@@ -1,0 +1,4 @@
+# entrypoint.sh phải giữ LF khi checkout trên Windows, nếu không container
+# báo lỗi "bad interpreter: /bin/sh^M". Ép LF cho shell script.
+*.sh text eol=lf
+entrypoint.sh text eol=lf

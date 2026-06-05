@@ -1,5 +1,6 @@
 {% extends 'base.html' %}
 {% block title %}Tổng quan{% endblock %}
+{% block breadcrumb %}{% endblock %}
 {% block content %}
 <div class="d-flex justify-content-between align-items-center mb-4">
     <h3 class="mb-0"><i class="bi bi-speedometer2"></i> Tổng quan quản lý</h3>
@@ -7,12 +8,12 @@
 </div>
 
 <div class="row g-3 mb-4">
-    <div class="col-6 col-md-4 col-lg-2"><div class="stat-card stat-total"><i class="bi bi-collection"></i><div class="stat-number">{{ stats.total }}</div><div class="stat-label">Tổng số</div></div></div>
-    <div class="col-6 col-md-4 col-lg-2"><div class="stat-card stat-new"><i class="bi bi-star"></i><div class="stat-number">{{ stats.new }}</div><div class="stat-label">Mới</div></div></div>
-    <div class="col-6 col-md-4 col-lg-2"><div class="stat-card stat-progress"><i class="bi bi-arrow-repeat"></i><div class="stat-number">{{ stats.in_progress }}</div><div class="stat-label">Đang làm</div></div></div>
-    <div class="col-6 col-md-4 col-lg-2"><div class="stat-card stat-testing"><i class="bi bi-bug"></i><div class="stat-number">{{ stats.testing }}</div><div class="stat-label">Kiểm thử</div></div></div>
-    <div class="col-6 col-md-4 col-lg-2"><div class="stat-card stat-done"><i class="bi bi-check-circle"></i><div class="stat-number">{{ stats.done }}</div><div class="stat-label">Hoàn thành</div></div></div>
-    <div class="col-6 col-md-4 col-lg-2"><div class="stat-card stat-overdue"><i class="bi bi-exclamation-triangle"></i><div class="stat-number">{{ stats.overdue }}</div><div class="stat-label">Quá hạn</div></div></div>
+    {% include '_stat_card.html' with card_class='stat-total' icon='bi-collection' value=stats.total label='Tổng số' %}
+    {% include '_stat_card.html' with card_class='stat-new' icon='bi-star' value=stats.new label='Mới' %}
+    {% include '_stat_card.html' with card_class='stat-progress' icon='bi-arrow-repeat' value=stats.in_progress label='Đang làm' %}
+    {% include '_stat_card.html' with card_class='stat-testing' icon='bi-bug' value=stats.testing label='Kiểm thử' %}
+    {% include '_stat_card.html' with card_class='stat-done' icon='bi-check-circle' value=stats.done label='Hoàn thành' %}
+    {% include '_stat_card.html' with card_class='stat-overdue' icon='bi-exclamation-triangle' value=stats.overdue label='Quá hạn' %}
 </div>
 
 {% if overdue_tasks %}
@@ -23,7 +24,7 @@
             {% for task in overdue_tasks %}
             <li class="list-group-item d-flex justify-content-between align-items-center bg-transparent px-0">
                 <a href="{{ task.get_absolute_url }}">{{ task.title }}</a>
-                <span class="text-muted small">{{ task.assigned_to.display_name }} · hạn {{ task.deadline|date:"d/m H:i" }}</span>
+                <span class="text-muted small">{{ task.assignee_names }} · hạn {{ task.deadline|date:"d/m H:i" }}</span>
             </li>
             {% endfor %}
         </ul>

@@ -1,18 +1,20 @@
 import csv
 import io
+import re
 from datetime import datetime
 
 from django.contrib import messages
 from django.contrib.auth import get_user_model
 from django.contrib.auth.decorators import login_required
 from django.core.exceptions import PermissionDenied
+from django.core.paginator import Paginator
 from django.db.models import Count, Q
 from django.http import JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
 from django.views.decorators.http import require_POST
 
-from .decorators import manager_required
+from .decorators import permission_required_ittms
 from .forms import (
     AttachmentForm,
     CommentForm,
@@ -23,12 +25,15 @@ from .forms import (
     TaskForm,
 )
 from .models import (
+    ChecklistItem,
     NotificationPreference,
     Project,
     Task,
     TaskAttachment,
     TaskNotification,
+    clone_task,
 )
+from .signals import mark_new, set_actor
 
 User = get_user_model()
 
@@ -38,28 +43,32 @@ User = get_user_model()
 # ---------------------------------------------------------------------------
 @login_required
 def dashboard(request):
-    """Điều hướng dashboard theo vai trò."""
-    if request.user.is_manager:
+    """Điều hướng dashboard theo quyền: ai quản lý được mọi việc sẽ xem dashboard tổng."""
+    if request.user.has_perm('tasks.manage_tasks'):
         return manager_dashboard(request)
     return employee_dashboard(request)
 
 
 def _status_counts(queryset):
-    """Đếm số task theo từng trạng thái + overdue cho một queryset."""
+    """Đếm số task theo từng trạng thái + tổng + overdue cho một queryset.
+
+    Gộp tất cả vào 1 query aggregate (thay vì 3 query riêng): tổng = sum theo trạng thái,
+    overdue tính bằng conditional Count trong cùng truy vấn.
+    """
     now = timezone.now()
-    counts = {row['status']: row['n'] for row in queryset.values('status').annotate(n=Count('id'))}
-    return {
-        'total': queryset.count(),
-        'new': counts.get(Task.Status.NEW, 0),
-        'in_progress': counts.get(Task.Status.IN_PROGRESS, 0),
-        'testing': counts.get(Task.Status.TESTING, 0),
-        'done': counts.get(Task.Status.DONE, 0),
-        'overdue': queryset.filter(deadline__lt=now).exclude(status=Task.Status.DONE).count(),
-    }
+    agg = queryset.aggregate(
+        new=Count('id', filter=Q(status=Task.Status.NEW)),
+        in_progress=Count('id', filter=Q(status=Task.Status.IN_PROGRESS)),
+        testing=Count('id', filter=Q(status=Task.Status.TESTING)),
+        done=Count('id', filter=Q(status=Task.Status.DONE)),
+        overdue=Count('id', filter=Q(deadline__lt=now) & ~Q(status=Task.Status.DONE)),
+    )
+    agg['total'] = agg['new'] + agg['in_progress'] + agg['testing'] + agg['done']
+    return agg
 
 
 def manager_dashboard(request):
-    tasks = Task.objects.select_related('assigned_to', 'created_by')
+    tasks = Task.objects.select_related('created_by').prefetch_related('assignees')
     stats = _status_counts(tasks)
     overdue_tasks = (
         tasks.filter(deadline__lt=timezone.now())
@@ -76,7 +85,7 @@ def manager_dashboard(request):
 
 
 def employee_dashboard(request):
-    tasks = Task.objects.filter(assigned_to=request.user).select_related('created_by')
+    tasks = Task.objects.filter(assignees=request.user).select_related('created_by')
     stats = _status_counts(tasks)
     # Task đang mở, sắp đến hạn lên đầu
     open_tasks = tasks.exclude(status=Task.Status.DONE).order_by('deadline')
@@ -93,9 +102,10 @@ def employee_dashboard(request):
 @login_required
 def task_list(request):
     """Danh sách task. Manager xem tất cả, Employee chỉ xem của mình. Hỗ trợ filter."""
-    tasks = Task.objects.select_related('assigned_to', 'created_by')
-    if not request.user.is_manager:
-        tasks = tasks.filter(assigned_to=request.user)
+    tasks = Task.objects.select_related('created_by').prefetch_related('assignees')
+    can_manage = request.user.has_perm('tasks.manage_tasks')
+    if not can_manage:
+        tasks = tasks.filter(assignees=request.user)
 
     status = request.GET.get('status', '')
     priority = request.GET.get('priority', '')
@@ -109,8 +119,8 @@ def task_list(request):
         tasks = tasks.filter(status=status)
     if priority:
         tasks = tasks.filter(priority=priority)
-    if assignee and request.user.is_manager:
-        tasks = tasks.filter(assigned_to_id=assignee)
+    if assignee and can_manage:
+        tasks = tasks.filter(assignees__id=assignee)
     if project:
         tasks = tasks.filter(project_id=project)
     if q:
@@ -121,18 +131,37 @@ def task_list(request):
         tasks = tasks.filter(deadline__date__gte=df)
     if dt:
         tasks = tasks.filter(deadline__date__lte=dt)
+    tasks = tasks.distinct()  # tránh trùng dòng khi lọc qua M2M assignees
+
+    # Số dòng mỗi trang: 20 (mặc định) / 30 / 50
+    try:
+        per_page = int(request.GET.get('per_page', 20))
+    except ValueError:
+        per_page = 20
+    if per_page not in (20, 30, 50):
+        per_page = 20
+    paginator = Paginator(tasks, per_page)
+    page = paginator.get_page(request.GET.get('page'))
+
+    # Querystring giữ lại bộ lọc khi chuyển trang (bỏ tham số page)
+    params = request.GET.copy()
+    params.pop('page', None)
+    filter_qs = params.urlencode()
 
     context = {
-        'tasks': tasks,
+        'page_obj': page,
+        'tasks': page.object_list,
+        'filter_qs': filter_qs,
         'status_choices': Task.Status.choices,
         'priority_choices': Task.Priority.choices,
         'projects': Project.objects.filter(is_active=True),
         'members': User.objects.filter(is_active=True).order_by('first_name', 'username')
-        if request.user.is_manager
+        if can_manage
         else None,
         'current': {
             'status': status, 'priority': priority, 'assignee': assignee,
             'project': project, 'q': q, 'date_from': date_from, 'date_to': date_to,
+            'per_page': per_page,
         },
     }
     return render(request, 'tasks/task_list.html', context)
@@ -148,7 +177,7 @@ def _parse_date(value):
         return None
 
 
-@manager_required
+@permission_required_ittms('tasks.manage_tasks')
 def task_create(request):
     if request.method == 'POST':
         form = TaskForm(request.POST)
@@ -156,7 +185,8 @@ def task_create(request):
             task = form.save(commit=False)
             task.created_by = request.user
             task.save()
-            form.save_m2m()  # lưu depends_on
+            mark_new(task)  # để m2m_changed bỏ qua log "đổi người" khi tạo mới
+            form.save_m2m()  # lưu assignees + depends_on
             messages.success(request, f'Đã tạo công việc "{task.title}".')
             return redirect(task.get_absolute_url())
     else:
@@ -164,7 +194,7 @@ def task_create(request):
     return render(request, 'tasks/task_form.html', {'form': form, 'mode': 'create'})
 
 
-@manager_required
+@permission_required_ittms('tasks.manage_tasks')
 def task_edit(request, pk):
     task = get_object_or_404(Task, pk=pk)
     if request.method == 'POST':
@@ -178,7 +208,7 @@ def task_edit(request, pk):
     return render(request, 'tasks/task_form.html', {'form': form, 'mode': 'edit', 'task': task})
 
 
-@manager_required
+@permission_required_ittms('tasks.manage_tasks')
 def task_delete(request, pk):
     task = get_object_or_404(Task, pk=pk)
     if request.method == 'POST':
@@ -190,18 +220,18 @@ def task_delete(request, pk):
 
 
 def _can_view_task(user, task):
-    return user.is_manager or task.assigned_to_id == user.id
+    return user.has_perm('tasks.manage_tasks') or task.is_assignee(user)
 
 
 @login_required
 def task_detail(request, pk):
     task = get_object_or_404(
-        Task.objects.select_related('assigned_to', 'created_by'), pk=pk
+        Task.objects.select_related('created_by').prefetch_related('assignees'), pk=pk
     )
     if not _can_view_task(request.user, task):
         raise PermissionDenied('Bạn không có quyền xem công việc này.')
 
-    can_update_status = task.assigned_to_id == request.user.id
+    can_update_status = task.is_assignee(request.user)
     status_form = StatusUpdateForm(instance=task)
 
     if request.method == 'POST':
@@ -209,6 +239,7 @@ def task_detail(request, pk):
             raise PermissionDenied('Chỉ người được giao mới được cập nhật trạng thái.')
         status_form = StatusUpdateForm(request.POST, instance=task)
         if status_form.is_valid():
+            set_actor(task, request.user)  # ghi nhận người đổi trạng thái cho signal
             status_form.save()
             messages.success(request, 'Đã cập nhật trạng thái công việc.')
             return redirect(task.get_absolute_url())
@@ -220,11 +251,18 @@ def task_detail(request, pk):
         'comment_form': CommentForm(),
         'comments': task.comments.select_related('author'),
         'activities': task.activities.select_related('user')[:30],
-        'subtasks': task.subtasks.select_related('assigned_to'),
+        'subtasks': task.subtasks.prefetch_related('assignees'),
         'dependencies': task.depends_on.all(),
         'blocking': task.blocking_dependencies(),
         'attachments': task.attachments.select_related('uploaded_by'),
-        'subtask_form': SubtaskForm(initial={'assigned_to': task.assigned_to_id, 'deadline': task.deadline}),
+        'checklist': task.checklist.all(),
+        'checklist_progress': task.checklist_progress,
+        'is_following': task.followers.filter(pk=request.user.pk).exists(),
+        'followers_count': task.followers.count(),
+        'subtask_form': SubtaskForm(initial={
+            'assignees': list(task.assignees.values_list('pk', flat=True)),
+            'deadline': task.deadline,
+        }),
         'attachment_form': AttachmentForm(),
     }
     return render(request, 'tasks/task_detail.html', context)
@@ -252,7 +290,7 @@ def add_comment(request, pk):
 # ---------------------------------------------------------------------------
 # Sub-task & File đính kèm
 # ---------------------------------------------------------------------------
-@manager_required
+@permission_required_ittms('tasks.manage_tasks')
 def add_subtask(request, pk):
     """Manager thêm công việc con cho một task."""
     parent = get_object_or_404(Task, pk=pk)
@@ -265,6 +303,8 @@ def add_subtask(request, pk):
             sub.project = parent.project
             sub.priority = parent.priority
             sub.save()
+            mark_new(sub)
+            form.save_m2m()  # lưu assignees công việc con
             messages.success(request, 'Đã thêm công việc con.')
         else:
             messages.error(request, 'Thông tin công việc con không hợp lệ.')
@@ -295,7 +335,7 @@ def attachment_delete(request, pk):
     """Xóa tệp đính kèm (người tải lên hoặc Manager)."""
     att = get_object_or_404(TaskAttachment, pk=pk)
     task = att.task
-    if not (request.user.is_manager or att.uploaded_by_id == request.user.id):
+    if not (request.user.has_perm('tasks.manage_tasks') or att.uploaded_by_id == request.user.id):
         raise PermissionDenied('Bạn không có quyền xóa tệp này.')
     if request.method == 'POST':
         att.file.delete(save=False)
@@ -305,22 +345,106 @@ def attachment_delete(request, pk):
 
 
 # ---------------------------------------------------------------------------
+# Checklist (Manager hoặc người được giao)
+# ---------------------------------------------------------------------------
+@login_required
+@require_POST
+def checklist_add(request, pk):
+    """Thêm một mục checklist vào task."""
+    task = get_object_or_404(Task, pk=pk)
+    if not _can_view_task(request.user, task):
+        raise PermissionDenied('Bạn không có quyền chỉnh checklist công việc này.')
+    text = (request.POST.get('text') or '').strip()
+    if text:
+        last = task.checklist.order_by('-order').first()
+        ChecklistItem.objects.create(
+            task=task, text=text[:255], order=(last.order + 1 if last else 0)
+        )
+        messages.success(request, 'Đã thêm mục checklist.')
+    else:
+        messages.error(request, 'Nội dung checklist không được để trống.')
+    return redirect(task.get_absolute_url())
+
+
+@login_required
+@require_POST
+def checklist_toggle(request, pk):
+    """Tick/bỏ tick một mục checklist (AJAX)."""
+    item = get_object_or_404(ChecklistItem.objects.select_related('task'), pk=pk)
+    if not _can_view_task(request.user, item.task):
+        raise PermissionDenied('Bạn không có quyền chỉnh checklist công việc này.')
+    item.is_done = not item.is_done
+    item.save(update_fields=['is_done'])
+    progress = item.task.checklist_progress
+    return JsonResponse({'ok': True, 'is_done': item.is_done, 'progress': progress})
+
+
+@login_required
+@require_POST
+def checklist_delete(request, pk):
+    """Xóa một mục checklist."""
+    item = get_object_or_404(ChecklistItem.objects.select_related('task'), pk=pk)
+    task = item.task
+    if not _can_view_task(request.user, task):
+        raise PermissionDenied('Bạn không có quyền chỉnh checklist công việc này.')
+    item.delete()
+    messages.success(request, 'Đã xóa mục checklist.')
+    return redirect(task.get_absolute_url())
+
+
+# ---------------------------------------------------------------------------
+# Theo dõi & Nhân bản task
+# ---------------------------------------------------------------------------
+@login_required
+@require_POST
+def task_follow_toggle(request, pk):
+    """Theo dõi / bỏ theo dõi task (ai xem được task đều theo dõi được)."""
+    task = get_object_or_404(Task, pk=pk)
+    if not _can_view_task(request.user, task):
+        raise PermissionDenied('Bạn không có quyền theo dõi công việc này.')
+    if task.followers.filter(pk=request.user.pk).exists():
+        task.followers.remove(request.user)
+        messages.success(request, 'Đã bỏ theo dõi công việc.')
+    else:
+        task.followers.add(request.user)
+        messages.success(request, 'Đã theo dõi công việc.')
+    return redirect(task.get_absolute_url())
+
+
+@permission_required_ittms('tasks.manage_tasks')
+@require_POST
+def task_clone(request, pk):
+    """Nhân bản một task (kèm assignees + checklist) rồi mở trang chỉnh sửa."""
+    task = get_object_or_404(Task, pk=pk)
+    new_task = clone_task(task, request.user)
+    set_actor(new_task, request.user)
+    messages.success(request, f'Đã nhân bản thành "{new_task.title}". Hãy chỉnh sửa rồi lưu.')
+    return redirect('tasks:task_edit', pk=new_task.pk)
+
+
+# ---------------------------------------------------------------------------
 # Team (Manager)
 # ---------------------------------------------------------------------------
-@manager_required
+@permission_required_ittms('tasks.manage_team')
 def team(request):
     members = (
         User.objects.filter(is_active=True)
         .annotate(
-            total_tasks=Count('assigned_tasks'),
+            total_tasks=Count('assigned_tasks', distinct=True),
             open_tasks=Count(
                 'assigned_tasks',
                 filter=~Q(assigned_tasks__status=Task.Status.DONE),
+                distinct=True,
             ),
         )
         .order_by('first_name', 'username')
     )
-    return render(request, 'tasks/team.html', {'members': members})
+    paginator = Paginator(members, 20)
+    page = paginator.get_page(request.GET.get('page'))
+    return render(request, 'tasks/team.html', {
+        'members': page.object_list,
+        'page_obj': page,
+    })
 
 
 # ---------------------------------------------------------------------------
@@ -365,7 +489,7 @@ def notification_preferences(request):
 # ---------------------------------------------------------------------------
 # Bulk operations & Import (Manager)
 # ---------------------------------------------------------------------------
-@manager_required
+@permission_required_ittms('tasks.manage_tasks')
 def task_bulk_action(request):
     """Thao tác hàng loạt: đổi trạng thái / gán lại / xóa nhiều task."""
     if request.method != 'POST':
@@ -389,18 +513,20 @@ def task_bulk_action(request):
             # Lưu từng task để kích hoạt signal (log + thông báo)
             for task in qs:
                 task.status = new_status
+                set_actor(task, request.user)
                 task.save()
             messages.success(request, f'Đã đổi trạng thái {count} công việc.')
         else:
             messages.error(request, 'Trạng thái không hợp lệ.')
     elif action == 'reassign':
-        new_assignee = request.POST.get('new_assignee')
-        user = User.objects.filter(pk=new_assignee, is_active=True).first()
-        if user:
+        ids_assignee = [v for v in request.POST.getlist('new_assignee') if v.isdigit()]
+        users = list(User.objects.filter(pk__in=ids_assignee, is_active=True))
+        if users:
+            # set() thay thế danh sách người thực hiện, kích hoạt m2m_changed → thông báo
             for task in qs:
-                task.assigned_to = user
-                task.save()
-            messages.success(request, f'Đã gán lại {count} công việc cho {user.display_name()}.')
+                task.assignees.set(users)
+            names = ', '.join(u.display_name() for u in users)
+            messages.success(request, f'Đã gán lại {count} công việc cho {names}.')
         else:
             messages.error(request, 'Người thực hiện không hợp lệ.')
     else:
@@ -409,7 +535,7 @@ def task_bulk_action(request):
     return redirect('tasks:task_list')
 
 
-@manager_required
+@permission_required_ittms('tasks.manage_tasks')
 def task_import(request):
     """Nhập task hàng loạt từ file CSV.
 
@@ -432,14 +558,18 @@ def task_import(request):
         created, errors = 0, []
         for i, row in enumerate(reader, start=2):
             title = (row.get('title') or '').strip()
-            username = (row.get('assigned_to') or '').strip()
+            usernames_raw = (row.get('assigned_to') or '').strip()
             deadline_raw = (row.get('deadline') or '').strip()
-            if not title or not username:
+            if not title or not usernames_raw:
                 errors.append(f'Dòng {i}: thiếu title hoặc assigned_to.')
                 continue
-            assignee = User.objects.filter(username=username, is_active=True).first()
-            if not assignee:
-                errors.append(f'Dòng {i}: không tìm thấy user "{username}".')
+            # Cho phép nhiều username ngăn cách bằng dấu phẩy hoặc chấm phẩy
+            usernames = [u.strip() for u in re.split(r'[,;]', usernames_raw) if u.strip()]
+            assignees = list(User.objects.filter(username__in=usernames, is_active=True))
+            found_names = {u.username for u in assignees}
+            missing = [u for u in usernames if u not in found_names]
+            if missing:
+                errors.append(f'Dòng {i}: không tìm thấy user {", ".join(missing)}.')
                 continue
             deadline = _parse_deadline(deadline_raw)
             if not deadline:
@@ -449,15 +579,15 @@ def task_import(request):
             if priority not in dict(Task.Priority.choices):
                 priority = Task.Priority.MEDIUM
             est = (row.get('estimated_hours') or '').strip()
-            Task.objects.create(
+            task = Task.objects.create(
                 title=title,
                 description=(row.get('description') or '').strip(),
-                assigned_to=assignee,
                 created_by=request.user,
                 priority=priority,
                 deadline=deadline,
                 estimated_hours=est or None,
             )
+            task.assignees.set(assignees)
             created += 1
 
         if created:
@@ -485,7 +615,7 @@ def _parse_deadline(value):
 # ---------------------------------------------------------------------------
 # Multi-project (Manager)
 # ---------------------------------------------------------------------------
-@manager_required
+@permission_required_ittms('tasks.manage_projects')
 def project_list(request):
     projects = Project.objects.annotate(
         total=Count('tasks'),
@@ -494,7 +624,7 @@ def project_list(request):
     return render(request, 'tasks/project_list.html', {'projects': projects})
 
 
-@manager_required
+@permission_required_ittms('tasks.manage_projects')
 def project_create(request):
     if request.method == 'POST':
         form = ProjectForm(request.POST)
@@ -509,7 +639,7 @@ def project_create(request):
     return render(request, 'tasks/project_form.html', {'form': form, 'mode': 'create'})
 
 
-@manager_required
+@permission_required_ittms('tasks.manage_projects')
 def project_edit(request, pk):
     project = get_object_or_404(Project, pk=pk)
     if request.method == 'POST':
@@ -523,10 +653,10 @@ def project_edit(request, pk):
     return render(request, 'tasks/project_form.html', {'form': form, 'mode': 'edit', 'project': project})
 
 
-@manager_required
+@permission_required_ittms('tasks.manage_projects')
 def project_detail(request, pk):
     project = get_object_or_404(Project, pk=pk)
-    tasks = project.tasks.select_related('assigned_to')
+    tasks = project.tasks.prefetch_related('assignees')
     stats = _status_counts(tasks)
     return render(request, 'tasks/project_detail.html', {
         'project': project, 'tasks': tasks, 'stats': stats,
@@ -538,13 +668,28 @@ def project_detail(request, pk):
 # ---------------------------------------------------------------------------
 @login_required
 def kanban(request):
-    """Bảng Kanban theo trạng thái. Employee chỉ thấy việc của mình."""
-    tasks = Task.objects.select_related('assigned_to', 'project')
-    if not request.user.is_manager:
-        tasks = tasks.filter(assigned_to=request.user)
+    """Bảng Kanban theo trạng thái. Employee chỉ thấy việc của mình. Hỗ trợ lọc."""
+    tasks = Task.objects.select_related('project').prefetch_related('assignees')
+    can_manage = request.user.has_perm('tasks.manage_tasks')
+    if not can_manage:
+        tasks = tasks.filter(assignees=request.user)
+
     project = request.GET.get('project', '')
+    assignee = request.GET.get('assignee', '')
+    date_from = request.GET.get('date_from', '')
+    date_to = request.GET.get('date_to', '')
+
     if project:
         tasks = tasks.filter(project_id=project)
+    if assignee and can_manage:
+        tasks = tasks.filter(assignees__id=assignee)
+    df = _parse_date(date_from)
+    dt = _parse_date(date_to)
+    if df:
+        tasks = tasks.filter(deadline__date__gte=df)
+    if dt:
+        tasks = tasks.filter(deadline__date__lte=dt)
+    tasks = tasks.distinct()
 
     columns = []
     for value, label in Task.Status.choices:
@@ -552,7 +697,13 @@ def kanban(request):
     return render(request, 'tasks/kanban.html', {
         'columns': columns,
         'projects': Project.objects.filter(is_active=True),
-        'current_project': project,
+        'members': User.objects.filter(is_active=True).order_by('first_name', 'username')
+        if can_manage
+        else None,
+        'current': {
+            'project': project, 'assignee': assignee,
+            'date_from': date_from, 'date_to': date_to,
+        },
     })
 
 
@@ -564,8 +715,8 @@ def kanban_update_status(request):
     new_status = request.POST.get('status')
     task = get_object_or_404(Task, pk=task_id)
 
-    # Quyền: Manager bất kỳ; Employee chỉ task của mình
-    if not (request.user.is_manager or task.assigned_to_id == request.user.id):
+    # Quyền: ai quản lý việc của mọi người, hoặc người được giao task này
+    if not (request.user.has_perm('tasks.manage_tasks') or task.is_assignee(request.user)):
         return JsonResponse({'ok': False, 'error': 'Không có quyền.'}, status=403)
     if new_status not in dict(Task.Status.choices):
         return JsonResponse({'ok': False, 'error': 'Trạng thái không hợp lệ.'}, status=400)
@@ -575,6 +726,7 @@ def kanban_update_status(request):
             {'ok': False, 'error': 'Còn công việc phụ thuộc chưa hoàn thành.'}, status=400
         )
     task.status = new_status
+    set_actor(task, request.user)
     task.save()
     return JsonResponse({'ok': True, 'status': new_status, 'progress': task.progress_percentage})
 
@@ -590,9 +742,9 @@ def calendar(request):
 @login_required
 def calendar_feed(request):
     """JSON feed cho FullCalendar: mỗi task là 1 event theo deadline."""
-    tasks = Task.objects.select_related('assigned_to')
-    if not request.user.is_manager:
-        tasks = tasks.filter(assigned_to=request.user)
+    tasks = Task.objects.prefetch_related('assignees')
+    if not request.user.has_perm('tasks.manage_tasks'):
+        tasks = tasks.filter(assignees=request.user).distinct()
 
     color_map = {
         Task.Status.NEW: '#8e9aaf',
@@ -606,5 +758,12 @@ def calendar_feed(request):
         'start': t.deadline.isoformat(),
         'url': t.get_absolute_url(),
         'color': '#FF3B30' if t.is_overdue else color_map.get(t.status, '#7B68EE'),
+        'extendedProps': {
+            'status': t.get_status_display(),
+            'priority': t.get_priority_display(),
+            'assignees': t.assignee_names(),
+            'deadline': timezone.localtime(t.deadline).strftime('%d/%m/%Y %H:%M'),
+            'overdue': t.is_overdue,
+        },
     } for t in tasks]
     return JsonResponse(events, safe=False)

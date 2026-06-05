@@ -28,33 +28,35 @@ class Command(BaseCommand):
         tasks = Task.objects.filter(
             deadline__gte=now,
             deadline__lte=window_end,
-        ).exclude(status=Task.Status.DONE).select_related('assigned_to')
+        ).exclude(status=Task.Status.DONE).prefetch_related('assignees')
 
         sent = 0
         for task in tasks:
-            # Tránh gửi trùng trong ngày
-            already = TaskNotification.objects.filter(
-                task=task,
-                user=task.assigned_to,
-                notification_type=TaskNotification.Type.DEADLINE_REMINDER,
-                created_at__date=now.date(),
-            ).exists()
-            if already:
-                continue
+            # Nhắc cho từng người được giao
+            for assignee in task.assignees.all():
+                # Tránh gửi trùng trong ngày
+                already = TaskNotification.objects.filter(
+                    task=task,
+                    user=assignee,
+                    notification_type=TaskNotification.Type.DEADLINE_REMINDER,
+                    created_at__date=now.date(),
+                ).exists()
+                if already:
+                    continue
 
-            TaskNotification.objects.create(
-                user=task.assigned_to,
-                task=task,
-                notification_type=TaskNotification.Type.DEADLINE_REMINDER,
-                message=f'Công việc "{task.title}" sắp đến hạn ({timezone.localtime(task.deadline):%d/%m %H:%M})',
-            )
-            if pref_allows(task.assigned_to, 'email_on_deadline'):
-                send_html_email(
-                    f'[ITTMS] Nhắc hạn: {task.title}',
-                    'deadline_reminder',
-                    {'task': task, 'recipient': task.assigned_to},
-                    task.assigned_to,
+                TaskNotification.objects.create(
+                    user=assignee,
+                    task=task,
+                    notification_type=TaskNotification.Type.DEADLINE_REMINDER,
+                    message=f'Công việc "{task.title}" sắp đến hạn ({timezone.localtime(task.deadline):%d/%m %H:%M})',
                 )
-            sent += 1
+                if pref_allows(assignee, 'email_on_deadline'):
+                    send_html_email(
+                        f'[ITTMS] Nhắc hạn: {task.title}',
+                        'deadline_reminder',
+                        {'task': task, 'recipient': assignee},
+                        assignee,
+                    )
+                sent += 1
 
         self.stdout.write(self.style.SUCCESS(f'Đã gửi {sent} nhắc nhở deadline.'))

@@ -1,0 +1,53 @@
+# ITTMS — triển khai gọn cho ~50 người (HTTP nội bộ).
+# Dùng: cp .env.example .env -> sửa .env -> docker compose up -d --build
+# Yêu cầu .env: DEBUG=False, SECRET_KEY mới, DB_ENGINE=postgres (+ POSTGRES_*),
+#               ALLOWED_HOSTS, CSRF_TRUSTED_ORIGINS.
+
+services:
+  db:
+    image: postgres:16
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-taskmanager}
+      POSTGRES_USER: ${POSTGRES_USER:-taskmanager}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-changeme}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-taskmanager} -d ${POSTGRES_DB:-taskmanager}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  web:
+    build: .
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      # Trong mạng compose, DB host là tên service "db" (đè giá trị 127.0.0.1 trong .env).
+      POSTGRES_HOST: db
+    volumes:
+      - static_volume:/app/staticfiles
+      - media_volume:/app/media
+    depends_on:
+      db:
+        condition: service_healthy
+    expose:
+      - "8000"
+
+  nginx:
+    image: nginx:alpine
+    restart: unless-stopped
+    ports:
+      - "80:80"
+    volumes:
+      - ./deploy/nginx.conf:/etc/nginx/conf.d/default.conf:ro
+      - static_volume:/app/staticfiles:ro
+      - media_volume:/app/media:ro
+    depends_on:
+      - web
+
+volumes:
+  pgdata:
+  static_volume:
+  media_volume:

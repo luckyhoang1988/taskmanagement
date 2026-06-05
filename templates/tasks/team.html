@@ -1,29 +1,64 @@
 {% extends 'base.html' %}
 {% block title %}Nhóm{% endblock %}
+{% block breadcrumb_items %}
+  <li class="breadcrumb-item active" aria-current="page">Nhóm</li>
+{% endblock %}
 {% block content %}
 <h3 class="mb-4"><i class="bi bi-people"></i> Thành viên nhóm</h3>
-<div class="row g-3">
-    {% for m in members %}
-    <div class="col-md-6 col-lg-4">
-        <div class="card h-100">
-            <div class="card-body">
-                <div class="d-flex align-items-center mb-2">
-                    <i class="bi bi-person-circle me-2" style="font-size:1.8rem; color: var(--purple)"></i>
-                    <div>
-                        <div class="fw-semibold">{{ m.display_name }}</div>
-                        <div class="small text-muted">{{ m.get_role_display }}{% if m.department %} · {{ m.department }}{% endif %}</div>
-                    </div>
-                </div>
-                <div class="d-flex justify-content-between small">
-                    <span>Tổng việc: <strong>{{ m.total_tasks }}</strong></span>
-                    <span>Đang mở: <strong class="text-primary">{{ m.open_tasks }}</strong></span>
-                </div>
-                <a href="{% url 'tasks:task_list' %}?assignee={{ m.id }}" class="btn btn-sm btn-outline-primary w-100 mt-2">Xem công việc</a>
-            </div>
+<div class="card">
+    <div class="card-body">
+        <div class="table-responsive">
+            <table class="table table-hover align-middle mb-0">
+                <thead>
+                    <tr>
+                        <th>Thành viên</th>
+                        <th>Vai trò</th>
+                        <th>Phòng ban</th>
+                        <th class="text-center">Tổng việc</th>
+                        <th class="text-center">Đang mở</th>
+                        <th class="text-end">Thao tác</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for m in members %}
+                    <tr>
+                        <td>
+                            <i class="bi bi-person-circle me-1" style="color:var(--purple)"></i>
+                            <strong>{{ m.display_name }}</strong>
+                            <div class="small text-muted">@{{ m.username }}</div>
+                        </td>
+                        <td><span class="badge {% if m.role == 'manager' %}bg-primary{% else %}bg-secondary{% endif %}">{{ m.get_role_display }}</span></td>
+                        <td class="small">{{ m.department|default:"—" }}</td>
+                        <td class="text-center">{{ m.total_tasks }}</td>
+                        <td class="text-center"><strong class="text-primary">{{ m.open_tasks }}</strong></td>
+                        <td class="text-end text-nowrap">
+                            <a href="{% url 'tasks:task_list' %}?assignee={{ m.id }}" class="btn btn-sm btn-outline-primary"><i class="bi bi-list-task"></i> Xem công việc</a>
+                        </td>
+                    </tr>
+                    {% empty %}
+                    <tr><td colspan="6" class="text-center text-muted py-4">Chưa có thành viên nào.</td></tr>
+                    {% endfor %}
+                </tbody>
+            </table>
         </div>
     </div>
-    {% empty %}
-    <p class="text-muted">Chưa có thành viên nào.</p>
-    {% endfor %}
 </div>
+
+{% if page_obj.paginator.num_pages > 1 %}
+<nav class="mt-3" aria-label="Phân trang thành viên">
+    <ul class="pagination justify-content-center mb-0">
+        {% if page_obj.has_previous %}
+        <li class="page-item"><a class="page-link" href="?page={{ page_obj.previous_page_number }}">«</a></li>
+        {% else %}
+        <li class="page-item disabled"><span class="page-link">«</span></li>
+        {% endif %}
+        <li class="page-item disabled"><span class="page-link">Trang {{ page_obj.number }}/{{ page_obj.paginator.num_pages }} · {{ page_obj.paginator.count }} người</span></li>
+        {% if page_obj.has_next %}
+        <li class="page-item"><a class="page-link" href="?page={{ page_obj.next_page_number }}">»</a></li>
+        {% else %}
+        <li class="page-item disabled"><span class="page-link">»</span></li>
+        {% endif %}
+    </ul>
+</nav>
+{% endif %}
 {% endblock %}

@@ -1,0 +1,31 @@
+{% extends 'base.html' %}
+{% block title %}Xóa người dùng{% endblock %}
+{% block breadcrumb_items %}
+  <li class="breadcrumb-item"><a href="{% url 'accounts:user_list' %}">Người dùng</a></li>
+  <li class="breadcrumb-item"><a href="{% url 'accounts:user_edit' target.pk %}">{{ target.display_name }}</a></li>
+  <li class="breadcrumb-item active" aria-current="page">Xóa</li>
+{% endblock %}
+{% block content %}
+<div class="row justify-content-center">
+    <div class="col-lg-6">
+        <div class="card border-danger"><div class="card-body">
+            <h4 class="text-danger"><i class="bi bi-exclamation-triangle"></i> Xác nhận xóa người dùng</h4>
+            <p>Bạn có chắc muốn xóa vĩnh viễn <strong>{{ target.display_name }}</strong> (@{{ target.username }})?</p>
+            {% if has_tasks %}
+            <div class="alert alert-warning py-2 small">
+                <i class="bi bi-info-circle"></i> Người dùng này còn công việc liên quan. Không thể xóa vĩnh viễn —
+                hãy <strong>khóa tài khoản</strong> để giữ lịch sử công việc.
+            </div>
+            <a href="{% url 'accounts:user_list' %}" class="btn btn-secondary">Quay lại</a>
+            {% else %}
+            <p class="text-muted small">Hành động này không thể hoàn tác.</p>
+            <form method="post">
+                {% csrf_token %}
+                <button type="submit" class="btn btn-danger"><i class="bi bi-trash"></i> Xóa vĩnh viễn</button>
+                <a href="{% url 'accounts:user_list' %}" class="btn btn-outline-secondary">Hủy</a>
+            </form>
+            {% endif %}
+        </div></div>
+    </div>
+</div>
+{% endblock %}

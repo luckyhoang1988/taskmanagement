@@ -1,0 +1,8 @@
+{% comment %}Thẻ thống kê dùng chung cho dashboard. Tham số: col_class (mặc định 6/md-4/lg-2), card_class (stat-total/stat-new/...), icon, value, label, suffix (tùy chọn, vd '%').{% endcomment %}
+<div class="{{ col_class|default:'col-6 col-md-4 col-lg-2' }}">
+  <div class="stat-card {{ card_class }}">
+    <i class="bi {{ icon }}"></i>
+    <div class="stat-number">{{ value }}{{ suffix }}</div>
+    <div class="stat-label">{{ label }}</div>
+  </div>
+</div>

@@ -1,28 +1,18 @@
 {% extends 'base.html' %}
+{% load static %}
 {% block title %}Lịch{% endblock %}
+{% block breadcrumb_items %}
+  <li class="breadcrumb-item active" aria-current="page">Lịch</li>
+{% endblock %}
 {% block content %}
 <h3 class="mb-3"><i class="bi bi-calendar3"></i> Lịch công việc (theo hạn chót)</h3>
 <div class="card"><div class="card-body">
-    <div id="calendar"></div>
+    <div id="calendar" data-feed-url="{% url 'tasks:calendar_feed' %}"></div>
 </div></div>
 {% endblock %}
 
 {% block scripts %}
 <link href="https://cdn.jsdelivr.net/npm/fullcalendar@6.1.11/index.global.min.css" rel="stylesheet">
 <script src="https://cdn.jsdelivr.net/npm/fullcalendar@6.1.11/index.global.min.js"></script>
-<script>
-document.addEventListener('DOMContentLoaded', function () {
-    const cal = new FullCalendar.Calendar(document.getElementById('calendar'), {
-        initialView: 'dayGridMonth',
-        locale: 'vi',
-        height: 'auto',
-        headerToolbar: { left: 'prev,next today', center: 'title', right: 'dayGridMonth,timeGridWeek' },
-        events: "{% url 'tasks:calendar_feed' %}",
-        eventClick: function (info) {
-            if (info.event.url) { info.jsEvent.preventDefault(); window.location.href = info.event.url; }
-        }
-    });
-    cal.render();
-});
-</script>
+<script src="{% static 'js/calendar.js' %}"></script>
 {% endblock %}

@@ -1,5 +1,8 @@
 {% extends 'base.html' %}
 {% block title %}Báo cáo{% endblock %}
+{% block breadcrumb_items %}
+  <li class="breadcrumb-item active" aria-current="page">Báo cáo</li>
+{% endblock %}
 {% block content %}
 <div class="d-flex justify-content-between align-items-center mb-4">
     <h3 class="mb-0"><i class="bi bi-bar-chart-line"></i> Báo cáo & Phân tích</h3>
@@ -10,10 +13,10 @@
 </div>
 
 <div class="row g-3 mb-4">
-    <div class="col-6 col-md-3"><div class="stat-card stat-total"><i class="bi bi-collection"></i><div class="stat-number">{{ summary.total }}</div><div class="stat-label">Tổng công việc</div></div></div>
-    <div class="col-6 col-md-3"><div class="stat-card stat-done"><i class="bi bi-check-circle"></i><div class="stat-number">{{ summary.completion_rate }}%</div><div class="stat-label">Tỉ lệ hoàn thành</div></div></div>
-    <div class="col-6 col-md-3"><div class="stat-card stat-progress"><i class="bi bi-clock"></i><div class="stat-number">{{ summary.on_time_rate }}%</div><div class="stat-label">Đúng hạn</div></div></div>
-    <div class="col-6 col-md-3"><div class="stat-card stat-overdue"><i class="bi bi-exclamation-triangle"></i><div class="stat-number">{{ summary.overdue }}</div><div class="stat-label">Quá hạn</div></div></div>
+    {% include '_stat_card.html' with col_class='col-6 col-md-3' card_class='stat-total' icon='bi-collection' value=summary.total label='Tổng công việc' %}
+    {% include '_stat_card.html' with col_class='col-6 col-md-3' card_class='stat-done' icon='bi-check-circle' value=summary.completion_rate suffix='%' label='Tỉ lệ hoàn thành' %}
+    {% include '_stat_card.html' with col_class='col-6 col-md-3' card_class='stat-progress' icon='bi-clock' value=summary.on_time_rate suffix='%' label='Đúng hạn' %}
+    {% include '_stat_card.html' with col_class='col-6 col-md-3' card_class='stat-overdue' icon='bi-exclamation-triangle' value=summary.overdue label='Quá hạn' %}
 </div>
 
 <div class="row g-3 mb-4">
@@ -48,7 +51,7 @@
                     <td>{{ r.done }}</td>
                     <td class="{% if r.overdue %}text-danger{% endif %}">{{ r.overdue }}</td>
                     <td>
-                        <div class="progress" style="height:6px"><div class="progress-bar bg-success" style="width:{{ r.completion_rate }}%"></div></div>
+                        <div class="progress progress-mini"><div class="progress-bar bg-success" style="width:{{ r.completion_rate }}%"></div></div>
                         <small class="text-muted">{{ r.completion_rate }}%</small>
                     </td>
                     <td>{{ r.on_time_rate }}%</td>

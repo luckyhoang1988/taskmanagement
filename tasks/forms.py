@@ -5,6 +5,14 @@ from .models import NotificationPreference, Project, Task, TaskComment
 
 User = get_user_model()
 
+# Style dùng chung cho mọi textarea (Mô tả, bình luận...) để đồng nhất layout:
+# ô thấp gọn, tự hiện thanh cuộn khi nội dung nhiều thay vì phình to.
+TEXTAREA_ATTRS = {
+    'class': 'form-control',
+    'rows': 2,
+    'style': 'max-height: 110px; overflow-y: auto;',
+}
+
 
 class TaskForm(forms.ModelForm):
     """Form Manager dùng để tạo / chỉnh sửa công việc."""
@@ -12,13 +20,15 @@ class TaskForm(forms.ModelForm):
     class Meta:
         model = Task
         fields = (
-            'title', 'description', 'assigned_to', 'project', 'priority',
+            'title', 'description', 'assignees', 'project', 'priority',
             'deadline', 'estimated_hours', 'depends_on', 'recurrence', 'recurrence_until',
         )
         widgets = {
             'title': forms.TextInput(attrs={'class': 'form-control'}),
-            'description': forms.Textarea(attrs={'class': 'form-control', 'rows': 4}),
-            'assigned_to': forms.Select(attrs={'class': 'form-select'}),
+            'description': forms.Textarea(attrs=TEXTAREA_ATTRS),
+            'assignees': forms.SelectMultiple(attrs={
+                'class': 'form-select js-multiselect', 'data-placeholder': 'Tìm & chọn nhân viên...',
+            }),
             'project': forms.Select(attrs={'class': 'form-select'}),
             'priority': forms.Select(attrs={'class': 'form-select'}),
             'deadline': forms.DateTimeInput(
@@ -26,7 +36,9 @@ class TaskForm(forms.ModelForm):
                 format='%Y-%m-%dT%H:%M',
             ),
             'estimated_hours': forms.NumberInput(attrs={'class': 'form-control', 'step': '0.5', 'min': 0}),
-            'depends_on': forms.SelectMultiple(attrs={'class': 'form-select', 'size': 4}),
+            'depends_on': forms.SelectMultiple(attrs={
+                'class': 'form-select js-multiselect', 'data-placeholder': 'Tìm & chọn công việc phụ thuộc...',
+            }),
             'recurrence': forms.Select(attrs={'class': 'form-select'}),
             'recurrence_until': forms.DateInput(
                 attrs={'class': 'form-control', 'type': 'date'}, format='%Y-%m-%d'
@@ -36,9 +48,10 @@ class TaskForm(forms.ModelForm):
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
         # Chỉ cho phép giao việc cho nhân viên đang hoạt động
-        self.fields['assigned_to'].queryset = User.objects.filter(is_active=True).order_by(
+        self.fields['assignees'].queryset = User.objects.filter(is_active=True).order_by(
             'first_name', 'username'
         )
+        self.fields['assignees'].help_text = 'Bấm để mở danh sách, gõ để tìm; chọn được nhiều người.'
         self.fields['project'].queryset = Project.objects.filter(is_active=True)
         self.fields['project'].required = False
         self.fields['deadline'].input_formats = ['%Y-%m-%dT%H:%M']
@@ -50,6 +63,21 @@ class TaskForm(forms.ModelForm):
             dep_qs = dep_qs.exclude(pk=self.instance.pk)
         self.fields['depends_on'].queryset = dep_qs.order_by('-created_at')[:200]
         self.fields['depends_on'].required = False
+
+    def clean(self):
+        cleaned = super().clean()
+        recurrence = cleaned.get('recurrence')
+        deadline = cleaned.get('deadline')
+        until = cleaned.get('recurrence_until')
+        # Khi có lặp lại: bắt buộc chọn ngày kết thúc và không sớm hơn ngày hạn chót.
+        if recurrence and recurrence != Task.Recurrence.NONE:
+            if not until:
+                self.add_error('recurrence_until', 'Vui lòng chọn ngày kết thúc lặp lại.')
+            elif deadline and until < deadline.date():
+                self.add_error(
+                    'recurrence_until', 'Ngày kết thúc lặp lại phải sau hoặc bằng hạn chót.'
+                )
+        return cleaned
 
 
 class StatusUpdateForm(forms.ModelForm):
@@ -93,7 +121,7 @@ class ProjectForm(forms.ModelForm):
         fields = ('name', 'description', 'color', 'is_active')
         widgets = {
             'name': forms.TextInput(attrs={'class': 'form-control'}),
-            'description': forms.Textarea(attrs={'class': 'form-control', 'rows': 3}),
+            'description': forms.Textarea(attrs=TEXTAREA_ATTRS),
             'color': forms.TextInput(attrs={'class': 'form-control form-control-color', 'type': 'color'}),
             'is_active': forms.CheckboxInput(attrs={'class': 'form-check-input'}),
         }
@@ -109,10 +137,12 @@ class SubtaskForm(forms.ModelForm):
 
     class Meta:
         model = Task
-        fields = ('title', 'assigned_to', 'deadline')
+        fields = ('title', 'assignees', 'deadline')
         widgets = {
             'title': forms.TextInput(attrs={'class': 'form-control', 'placeholder': 'Tên công việc con'}),
-            'assigned_to': forms.Select(attrs={'class': 'form-select'}),
+            'assignees': forms.SelectMultiple(attrs={
+                'class': 'form-select js-multiselect', 'data-placeholder': 'Tìm & chọn nhân viên...',
+            }),
             'deadline': forms.DateTimeInput(
                 attrs={'class': 'form-control', 'type': 'datetime-local'}, format='%Y-%m-%dT%H:%M'
             ),
@@ -120,7 +150,7 @@ class SubtaskForm(forms.ModelForm):
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
-        self.fields['assigned_to'].queryset = User.objects.filter(is_active=True).order_by(
+        self.fields['assignees'].queryset = User.objects.filter(is_active=True).order_by(
             'first_name', 'username'
         )
         self.fields['deadline'].input_formats = ['%Y-%m-%dT%H:%M']
@@ -134,7 +164,7 @@ class CommentForm(forms.ModelForm):
         fields = ('content',)
         widgets = {
             'content': forms.Textarea(
-                attrs={'class': 'form-control', 'rows': 3, 'placeholder': 'Nhập bình luận...'}
+                attrs={**TEXTAREA_ATTRS, 'placeholder': 'Nhập bình luận...'}
             ),
         }
 

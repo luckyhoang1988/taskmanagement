@@ -5,12 +5,12 @@ from django.http import HttpResponse
 from django.shortcuts import render
 from django.utils import timezone
 
-from tasks.decorators import manager_required
+from tasks.decorators import permission_required_ittms
 
 from . import stats
 
 
-@manager_required
+@permission_required_ittms('tasks.view_reports')
 def report_dashboard(request):
     summary = stats.overall_summary()
     productivity = stats.productivity_by_employee()
@@ -27,7 +27,7 @@ def report_dashboard(request):
     return render(request, 'reports/dashboard.html', context)
 
 
-@manager_required
+@permission_required_ittms('tasks.view_reports')
 def export_excel(request):
     """Xuất báo cáo năng suất ra file Excel (.xlsx)."""
     import openpyxl
@@ -69,7 +69,7 @@ def export_excel(request):
     return resp
 
 
-@manager_required
+@permission_required_ittms('tasks.view_reports')
 def export_pdf(request):
     """Xuất báo cáo tổng quan + năng suất ra PDF."""
     from reportlab.lib import colors
