@@ -110,6 +110,27 @@ else:
 AUTH_USER_MODEL = 'accounts.User'
 
 
+# --- Active Directory (LDAP) ---
+# Đồng bộ nhân viên từ group AD (command sync_ad_users) + cho đăng nhập bằng mật khẩu AD.
+# Để trống AD_SERVER/AD_DOMAIN -> tắt hoàn toàn (chỉ dùng tài khoản local).
+AD_SERVER = os.getenv('AD_SERVER', '')            # vd ldap://dc.bestpacific.com
+AD_DOMAIN = os.getenv('AD_DOMAIN', '')            # vd bestpacific.com (ghép UPN khi đăng nhập)
+AD_BASE_DN = os.getenv('AD_BASE_DN', '')          # vd DC=bestpacific,DC=com
+AD_BIND_DN = os.getenv('AD_BIND_DN', '')          # tài khoản service để đọc AD (UPN hoặc DN)
+AD_BIND_PASSWORD = os.getenv('AD_BIND_PASSWORD', '')
+AD_USER_GROUPS = env_list('AD_USER_GROUPS', '')   # group nhân viên, vd ZP-IT,VN-IT资讯科技部
+# Lọc username sync (loại tài khoản service/hệ thống lẫn trong group). Để trống = không lọc.
+# Vd '^[a-z]\\d{6}$' = đúng dạng mã nhân viên (1 chữ + 6 số) như v260154, y240789.
+AD_USERNAME_REGEX = os.getenv('AD_USERNAME_REGEX', '')
+AD_ENABLED = bool(AD_SERVER and AD_DOMAIN)
+
+# Thử AD trước (cho tài khoản ad_synced), rồi rơi xuống mật khẩu local cho manager/admin.
+AUTHENTICATION_BACKENDS = [
+    'accounts.auth_backends.ADBackend',
+    'django.contrib.auth.backends.ModelBackend',
+]
+
+
 AUTH_PASSWORD_VALIDATORS = [
     {'NAME': 'django.contrib.auth.password_validation.UserAttributeSimilarityValidator'},
     {'NAME': 'django.contrib.auth.password_validation.MinimumLengthValidator'},

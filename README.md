@@ -97,6 +97,30 @@ Hệ thống dùng **phân quyền chi tiết (per-permission)** trên nền Gro
 - **Nhân bản task**: từ menu trên task → *Nhân bản* tạo bản sao (kèm người thực hiện + checklist, trạng thái về *Mới*) rồi mở trang sửa để dùng như mẫu.
 - **Thông báo bất đồng bộ**: email & webhook gửi ngoài luồng request (thread daemon) để không làm chậm thao tác; tắt/bật bằng biến `ASYNC_NOTIFICATIONS` (mặc định bật; tự tắt khi chạy test).
 
+## Đồng bộ Active Directory (AD/LDAP)
+Tạo/cập nhật tài khoản nhân viên từ **group AD** và cho **đăng nhập bằng mật khẩu AD** (không cần quản lý mật khẩu riêng cho ~50 người).
+
+Bật bằng cách điền các biến trong `.env` (xem `.env.example`):
+
+| Biến | Ý nghĩa |
+|------|---------|
+| `AD_SERVER` | `ldap://dc.cty.local` (hoặc `ldaps://...:636`). Để trống = tắt AD. |
+| `AD_DOMAIN` | vd `bestpacific.com` — ghép `mã_nv@domain` khi đăng nhập |
+| `AD_BASE_DN` | vd `DC=bestpacific,DC=com` |
+| `AD_BIND_DN` / `AD_BIND_PASSWORD` | tài khoản service để **đọc** AD |
+| `AD_USER_GROUPS` | group nhân viên, ngăn cách phẩy. Vd `ZP-IT,VN-IT资讯科技部` |
+
+Chạy đồng bộ:
+```powershell
+python manage.py sync_ad_users                 # đồng bộ các group ở AD_USER_GROUPS
+python manage.py sync_ad_users --groups ZP-IT --dry-run   # xem trước, không ghi DB
+python manage.py sync_ad_users --no-deactivate # không khoá người đã rời group
+```
+- **Mã nhân viên = `sAMAccountName`** (vd `y260013`) → thành `username` trong ITTMS. Họ tên lấy từ `displayName` (bỏ tiền tố mã phòng ban). Tài khoản nguồn AD có cờ `ad_synced=True`, mật khẩu local "không dùng được" (đăng nhập qua LDAP).
+- Người **rời group AD** → tài khoản bị **khoá** (`is_active=False`), giữ lại lịch sử công việc. Quay lại group → tự **mở lại**. Tài khoản **local** (manager/admin tạo tay) và **superuser** không bao giờ bị command đụng tới.
+- User mới mặc định **role=employee**; nâng quyền Quản lý làm thủ công ở trang Quản lý người dùng (lần sync sau không hạ lại).
+- Đặt `sync_ad_users` chạy định kỳ (Task Scheduler) để tự cập nhật người vào/ra.
+
 ## Tác vụ định kỳ (Task Scheduler / cron)
 
 ```powershell
@@ -108,6 +132,9 @@ python manage.py send_report_email
 
 # Sinh occurrence cho task lặp lại đã hoàn thành (bổ sung cho signal)
 python manage.py spawn_recurring_tasks
+
+# Đồng bộ nhân viên từ group AD (nếu bật AD trong .env)
+python manage.py sync_ad_users
 ```
 
 ## Chạy test

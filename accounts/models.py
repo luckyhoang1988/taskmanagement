@@ -23,6 +23,11 @@ class User(AbstractUser):
     position = models.CharField('Chức vụ', max_length=100, blank=True)
     phone = models.CharField('Số điện thoại', max_length=20, blank=True)
 
+    # True khi tài khoản được tạo/đồng bộ từ Active Directory (command sync_ad_users).
+    # Dùng để: (1) đăng nhập qua LDAP thay vì mật khẩu local, (2) chỉ khoá đúng các
+    # tài khoản nguồn AD khi họ rời group — không đụng tới manager/admin local.
+    ad_synced = models.BooleanField('Đồng bộ từ AD', default=False)
+
     # Các quyền chi tiết (capability) toàn hệ thống — xem accounts/permissions.py.
     # 'manage_users' được khai báo tại đây vì gắn với model User; các quyền còn lại
     # gắn vào model tasks.Task / tasks.Project.
